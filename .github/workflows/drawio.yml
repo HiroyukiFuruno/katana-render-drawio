@@ -1,0 +1,83 @@
+name: Draw.io
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Draw.io tests (${{ matrix.platform }})
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: Linux x64
+          - os: windows-latest
+            platform: Windows x64
+          - os: macos-latest
+            platform: macOS arm64
+    steps:
+      - name: Preserve long fixture paths on Windows
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: '1.100.1'
+          components: rustfmt, clippy
+      - name: Install Linux fonts and font libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes fonts-ipafont-gothic fonts-noto-cjk libfontconfig-dev libfreetype-dev
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --all-targets -- --test-threads=1
+
+  score:
+    name: Draw.io scoring (macOS arm64)
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: '1.100.1'
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.5'
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
+        with:
+          tool: just
+      - run: bun install --frozen-lockfile
+      - run: bun run scripts/runtime-bundles/bundle-runtime.ts --check
+      - run: bun run --bun playwright install chromium
+      - run: brew install imagemagick
+      - run: magick -version
+      - name: Set the language used for Japanese writing-direction comparisons
+        run: |
+          defaults write NSGlobalDomain AppleLanguages -array ja-JP en-US
+          defaults write NSGlobalDomain AppleLocale -string ja_JP
+          test "$(defaults read NSGlobalDomain AppleLocale)" = ja_JP
+      - run: bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/
+      - run: just drawio-compare-ci
+      - run: just drawio-compare-full
+      - name: Save scoring evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: drawio-scoring-macos-arm64
+          path: |
+            tmp/krr-drawio-*/**/comparison/scores.json
+            tmp/krr-drawio-full.*/logs/*.log

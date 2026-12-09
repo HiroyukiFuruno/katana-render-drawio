@@ -1,0 +1,10 @@
+[package]
+name = "katana-render-drawio-assets"
+version = "0.4.26"
+edition = "2024"
+rust-version = "1.96.0"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
