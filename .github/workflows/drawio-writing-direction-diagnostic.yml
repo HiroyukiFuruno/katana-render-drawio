@@ -29,7 +29,11 @@ jobs:
       - run: bun run --bun playwright install chromium
       - run: brew install imagemagick
       - name: Install the Japanese scoring font
-        run: bash scripts/drawio/install-scoring-font.sh "$HOME/Library/Fonts"
+        run: |
+          font_directory="$HOME/Library/Fonts"
+          bash scripts/drawio/install-scoring-font.sh "$font_directory"
+          swift scripts/drawio/register-scoring-font.swift "$font_directory/NotoSansCJKjp-Regular.otf" --register
+          swift scripts/drawio/register-scoring-font.swift "$font_directory/NotoSansCJKjp-Regular.otf"
       - name: Inspect writing direction on the scoring host
         run: |
           set -euo pipefail
