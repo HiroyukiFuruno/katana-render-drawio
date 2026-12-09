@@ -38,7 +38,7 @@ const CliOptions = {
       getOptionValue(
         argv,
         "--resources",
-        "crates/katana-render-runtime/src/markdown/drawio_renderer/js_runtime/resources",
+        "src/markdown/drawio_renderer/js_runtime/resources",
       ),
     );
     return {

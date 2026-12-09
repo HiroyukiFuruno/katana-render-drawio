@@ -42,14 +42,14 @@ const CliOptions = {
         getOptionValue(
           argv,
           "--resources",
-          "crates/katana-render-runtime/src/markdown/drawio_renderer/js_runtime/resources",
+          "src/markdown/drawio_renderer/js_runtime/resources",
         ),
       ),
       resourceManifest: path.resolve(
         getOptionValue(
           argv,
           "--resource-manifest",
-          "crates/katana-render-runtime/src/markdown/drawio_renderer/js_runtime/resources/drawio-resource-manifest.json",
+          "src/markdown/drawio_renderer/js_runtime/resources/drawio-resource-manifest.json",
         ),
       ),
     };
