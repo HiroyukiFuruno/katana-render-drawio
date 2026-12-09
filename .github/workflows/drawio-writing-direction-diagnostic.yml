@@ -43,7 +43,13 @@ jobs:
           magick -version >> tmp/writing-direction/host.txt
           system_profiler SPFontsDataType -json > tmp/writing-direction/fonts.json
           just drawio-build
-          just drawio-compare-prebuilt tmp/writing-direction/fixtures 99 tmp/writing-direction/result
+          status=0
+          just drawio-compare-prebuilt tmp/writing-direction/fixtures 99 tmp/writing-direction/result || status=$?
+          svg=tmp/writing-direction/result/rendered-native/writing-direction-examples.svg
+          test -s "$svg"
+          cargo run --locked --features test-support --example writing_direction_font_probe -- "$svg" \
+            > tmp/writing-direction/font-paint.json
+          exit "$status"
       - name: Save the two rendered images and the scoring inputs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -10,6 +10,13 @@ autotests = false
 [workspace]
 resolver = "2"
 
+[features]
+test-support = ["katana-svg-engine/test-support"]
+
+[[example]]
+name = "writing_direction_font_probe"
+required-features = ["test-support"]
+
 [profile.dev]
 debug = 1
 
