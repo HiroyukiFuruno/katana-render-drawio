@@ -32,8 +32,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p tmp/writing-direction/fixtures
+          defaults write NSGlobalDomain AppleLanguages -array ja-JP en-US
+          defaults write NSGlobalDomain AppleLocale -string ja_JP
+          test "$(defaults read NSGlobalDomain AppleLocale)" = ja_JP
           cp tests/fixtures/drawio/official/blog/writing-direction-examples.drawio tmp/writing-direction/fixtures/
           sw_vers > tmp/writing-direction/host.txt
+          printf '%s\n' 'Preferred languages: ja-JP, en-US' 'Region locale: ja_JP' >> tmp/writing-direction/host.txt
           magick -version >> tmp/writing-direction/host.txt
           system_profiler SPFontsDataType -json > tmp/writing-direction/fonts.json
           just drawio-build
