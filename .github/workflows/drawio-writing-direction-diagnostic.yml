@@ -11,7 +11,7 @@ permissions:
 jobs:
   writing-direction:
     if: github.event.pull_request.number == 2 && github.event.pull_request.draft == true
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,12 +28,6 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run --bun playwright install chromium
       - run: brew install imagemagick
-      - name: Install the Japanese scoring font
-        run: |
-          font_directory="$HOME/Library/Fonts"
-          bash scripts/drawio/install-scoring-font.sh "$font_directory"
-          swift scripts/drawio/register-scoring-font.swift "$font_directory/NotoSansCJKjp-Regular.otf" --register
-          swift scripts/drawio/register-scoring-font.swift "$font_directory/NotoSansCJKjp-Regular.otf"
       - name: Inspect writing direction on the scoring host
         run: |
           set -euo pipefail
