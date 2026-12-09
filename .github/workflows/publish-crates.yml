@@ -1,0 +1,44 @@
+name: Publish crates
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload the verified version to crates.io
+        type: boolean
+        required: true
+        default: false
+      package:
+        description: Optional package name for repositories that publish multiple crates
+        type: string
+        required: false
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: crates-io-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Verify and publish owned crates
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: '1.100.1'
+      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@1e80032d426deda0a9f85b3f6add3f98d51fd2d8
+        with:
+          mode: ${{ inputs.publish && 'publish' || 'check' }}
+          package: ${{ inputs.package }}
+          registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
