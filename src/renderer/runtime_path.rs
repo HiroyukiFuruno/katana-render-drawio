@@ -51,3 +51,45 @@ impl RuntimePathResolver {
         DrawioRendererOps::resolve_drawio_js().map_err(RenderError::RuntimeResolution)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::RuntimePathResolver;
+    use crate::renderer::api::{DiagramKind, RenderError};
+    use std::path::PathBuf;
+
+    #[test]
+    fn explicit_drawio_runtime_path_wins_at_public_boundary() {
+        let path = PathBuf::from("/tmp/drawio-runtime.js");
+        assert!(matches!(
+            RuntimePathResolver::resolve(DiagramKind::Drawio, Some(path.clone())),
+            Ok(resolved) if resolved == path
+        ));
+        let resolved =
+            RuntimePathResolver::resolve_renderer(DiagramKind::Drawio, Some(path.clone()), None)
+                .expect("explicit Draw.io runtime path must resolve");
+        assert_eq!(resolved.0, path);
+    }
+
+    #[test]
+    fn unsupported_runtime_kind_is_rejected_without_drawio_path_lookup() {
+        let result = RuntimePathResolver::resolve(DiagramKind::Mermaid, None);
+        assert!(matches!(result, Err(RenderError::UnsupportedKind)));
+        let result = RuntimePathResolver::resolve_renderer(DiagramKind::Mermaid, None, None);
+        assert!(matches!(result, Err(RenderError::UnsupportedKind)));
+    }
+
+    #[test]
+    fn drawio_without_explicit_path_uses_the_versioned_owner_asset() {
+        use crate::markdown::drawio_renderer::DRAWIO_JS_VERSION;
+
+        let resolved = RuntimePathResolver::resolve(DiagramKind::Drawio, None)
+            .expect("Draw.io should resolve its packaged owner asset");
+        assert!(resolved.ends_with(format!("vendor/drawio/{DRAWIO_JS_VERSION}/drawio.min.js")));
+
+        let (renderer_path, _) =
+            RuntimePathResolver::resolve_renderer(DiagramKind::Drawio, None, None)
+                .expect("Draw.io renderer should use its packaged owner asset");
+        assert_eq!(renderer_path, resolved);
+    }
+}

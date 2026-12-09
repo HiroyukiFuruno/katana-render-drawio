@@ -77,7 +77,9 @@ fn drawio_script() -> std::io::Result<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::drawio_script;
+    use super::{BundledResource, RuntimeResourceLoader, drawio_script};
+    use crate::markdown::runtime_assets::RuntimeAsset;
+    use crate::markdown::{DiagramBlock, DiagramKind, DiagramResult};
     use katana_render_support::runtime_resource_loader::test_support::assert_bundled_resource_shares_the_same_immutable_source;
 
     #[test]
@@ -85,5 +87,66 @@ mod tests {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("missing");
         assert_bundled_resource_shares_the_same_immutable_source(&path, drawio_script)
+    }
+
+    #[test]
+    fn external_bundle_file_is_read_without_using_the_bundled_route() -> std::io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("drawio.min.js");
+        let bytes = RuntimeAsset::drawio()
+            .bytes()
+            .map_err(std::io::Error::other)?;
+        let expected = drawio_script()?.to_owned();
+        std::fs::write(&path, bytes)?;
+
+        assert_eq!(RuntimeResourceLoader::read_file(&path)?, expected);
+        assert_eq!(RuntimeResourceLoader::read(&path, None)?.as_ref(), expected);
+        Ok(())
+    }
+
+    #[test]
+    fn bundled_route_reads_the_packaged_drawio_script() -> std::io::Result<()> {
+        let path = std::path::Path::new("missing-drawio.min.js");
+        let text = RuntimeResourceLoader::read(path, Some(BundledResource::Drawio))?;
+        assert!(!text.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_external_bundle_is_rejected_as_non_utf8() -> std::io::Result<()> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("drawio.min.js");
+        std::fs::write(&path, [0xff, 0xfe])?;
+
+        let error = RuntimeResourceLoader::read_file(&path).expect_err("invalid UTF-8 must fail");
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+        Ok(())
+    }
+
+    #[test]
+    fn diagram_error_preserves_not_installed_and_read_failure_contracts() {
+        let block = DiagramBlock {
+            kind: DiagramKind::DrawIo,
+            source: "<mxGraphModel/>".to_owned(),
+        };
+        let missing = RuntimeResourceLoader::diagram_error(
+            &block,
+            std::path::Path::new("missing-drawio.min.js"),
+            std::io::Error::from(std::io::ErrorKind::NotFound),
+            "Draw.io",
+            "https://example.invalid/drawio",
+            "failed",
+        );
+        assert!(matches!(missing, DiagramResult::NotInstalled { .. }));
+
+        let denied = RuntimeResourceLoader::diagram_error(
+            &block,
+            std::path::Path::new("drawio.min.js"),
+            std::io::Error::from(std::io::ErrorKind::InvalidData),
+            "Draw.io",
+            "https://example.invalid/drawio",
+            "failed",
+        );
+        assert!(matches!(denied, DiagramResult::Err { error, .. } if error.starts_with("failed:")));
     }
 }

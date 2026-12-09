@@ -40,6 +40,10 @@ path = "tests/drawio_katana_transfer.rs"
 name = "drawio_official_transfer"
 path = "tests/drawio_official_transfer.rs"
 
+[[test]]
+name = "drawio_cli"
+path = "tests/drawio_cli.rs"
+
 [dependencies]
 anyhow = "1"
 katana-diagram-bridge = { git = "https://github.com/HiroyukiFuruno/katana-diagram-bridge.git", rev = "91ed387c850dbb7a25b14f4ca8a917a31f8e0a65" }

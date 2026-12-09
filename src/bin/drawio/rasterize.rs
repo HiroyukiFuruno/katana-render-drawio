@@ -84,7 +84,7 @@ pub(crate) fn write_png_bytes(file: &mut std::fs::File, output: &Path, png: &[u8
 
 #[cfg(test)]
 mod tests {
-    use super::{encode_raster_png, rasterize, write_png_bytes};
+    use super::{encode_raster_png, rasterize, svg_files, write_png_bytes};
     use katana_svg_engine::markdown::svg_rasterize::RasterizedSvg;
     use std::io::Write;
 
@@ -153,9 +153,10 @@ mod tests {
         std::fs::write(input.join("a.part.svg"), "<svg width=\"1\" height=\"1\"/>")?;
         std::fs::write(input.join("ignored.txt"), "not svg")?;
         rasterize(&input, &output)?;
-        let mut names = std::fs::read_dir(&output)?
-            .map(|entry| entry.map(|entry| entry.file_name()))
-            .collect::<Result<Vec<_>, _>>()?;
+        let mut names = Vec::new();
+        for entry in std::fs::read_dir(&output)? {
+            names.push(entry?.file_name());
+        }
         names.sort();
         assert_eq!(
             names,
@@ -165,6 +166,17 @@ mod tests {
             ]
         );
         assert!(rasterize(&input, &output).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn svg_inventory_preserves_the_real_directory_read_error()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let fixture = tempfile::tempdir()?;
+        let file = fixture.path().join("not-a-directory.svg");
+        std::fs::write(&file, "<svg width=\"1\" height=\"1\"/>")?;
+        let error = svg_files(&file).expect_err("a regular file has no directory inventory");
+        assert!(error.to_string().contains("failed to read SVG directory"));
         Ok(())
     }
 
