@@ -86,3 +86,47 @@ impl DrawioRenderer {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::DrawioRenderer;
+    use crate::renderer::api::{
+        DiagramKind, RenderConfig, RenderContext, RenderInput, RenderPolicy, Renderer,
+    };
+    use std::path::PathBuf;
+
+    #[test]
+    fn bundled_renderer_uses_packaged_drawio_javascript_when_path_is_missing() {
+        let renderer =
+            DrawioRenderer::with_bundled_runtime_path(PathBuf::from("missing-drawio.js"));
+        let output = renderer
+            .render(&RenderInput {
+                kind: DiagramKind::Drawio,
+                source: "<mxGraphModel><root/></mxGraphModel>".to_owned(),
+                config: RenderConfig::default(),
+                policy: RenderPolicy::default(),
+                context: RenderContext::default(),
+            })
+            .expect("bundled Draw.io runtime should render without an installed path");
+        assert!(output.svg.contains("<svg"));
+        assert!(output.diagnostics.errors.is_empty());
+    }
+
+    #[test]
+    fn renderer_rejects_a_non_drawio_input_before_loading_the_bundle() {
+        let renderer =
+            DrawioRenderer::with_bundled_runtime_path(PathBuf::from("missing-drawio.js"));
+        let result = renderer.render(&RenderInput {
+            kind: DiagramKind::Mermaid,
+            source: "graph TD; A-->B".to_owned(),
+            config: RenderConfig::default(),
+            policy: RenderPolicy::default(),
+            context: RenderContext::default(),
+        });
+
+        assert!(matches!(
+            result,
+            Err(crate::renderer::api::RenderError::UnsupportedKind)
+        ));
+    }
+}

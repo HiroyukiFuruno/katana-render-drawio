@@ -23,6 +23,12 @@ opt-level = 2
 [profile.dev.package.font-types]
 opt-level = 2
 
+# WHY: 通常の開発用行情報を維持し、coverage専用の生成物だけ縮小する。
+[profile.krr-coverage]
+inherits = "dev"
+debug = 0
+incremental = false
+
 [lib]
 path = "src/lib.rs"
 
@@ -33,6 +39,10 @@ path = "tests/drawio_katana_transfer.rs"
 [[test]]
 name = "drawio_official_transfer"
 path = "tests/drawio_official_transfer.rs"
+
+[[test]]
+name = "drawio_cli"
+path = "tests/drawio_cli.rs"
 
 [dependencies]
 anyhow = "1"
