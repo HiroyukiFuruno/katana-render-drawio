@@ -46,7 +46,7 @@ jobs:
   score:
     name: Draw.io scoring (macOS arm64)
     if: github.event_name == 'push' || github.event.pull_request.draft == false
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,6 +65,11 @@ jobs:
       - run: bun run --bun playwright install chromium
       - run: brew install imagemagick
       - run: magick -version
+      - name: Set the language used for Japanese writing-direction comparisons
+        run: |
+          defaults write NSGlobalDomain AppleLanguages -array ja-JP en-US
+          defaults write NSGlobalDomain AppleLocale -string ja_JP
+          test "$(defaults read NSGlobalDomain AppleLocale)" = ja_JP
       - run: bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/
       - run: just drawio-compare-ci
       - run: just drawio-compare-full
