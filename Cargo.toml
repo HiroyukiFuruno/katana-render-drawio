@@ -23,6 +23,12 @@ opt-level = 2
 [profile.dev.package.font-types]
 opt-level = 2
 
+# WHY: 通常の開発用行情報を維持し、coverage専用の生成物だけ縮小する。
+[profile.krr-coverage]
+inherits = "dev"
+debug = 0
+incremental = false
+
 [lib]
 path = "src/lib.rs"
 
