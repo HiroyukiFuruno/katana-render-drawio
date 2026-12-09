@@ -28,6 +28,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run --bun playwright install chromium
       - run: brew install imagemagick
+      - name: Install the Japanese scoring font
+        run: bash scripts/drawio/install-scoring-font.sh "$HOME/Library/Fonts"
       - name: Inspect writing direction on the scoring host
         run: |
           set -euo pipefail
