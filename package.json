@@ -1,0 +1,9 @@
+{
+  "name": "katana-render-drawio-validation",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "katana-diagram-bridge-scripts": "github:HiroyukiFuruno/katana-diagram-bridge#5e986cb10702f9f4c046d880abbbe0b5f4a63a97",
+    "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#50693621d43b0c300ff9980f5f01aa514eb47ada"
+  }
+}

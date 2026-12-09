@@ -1,0 +1,71 @@
+[package]
+name = "katana-render-drawio"
+version = "0.4.26"
+edition = "2024"
+rust-version = "1.96.0"
+license = "MIT"
+publish = false
+autotests = false
+
+[workspace]
+resolver = "2"
+
+[profile.dev]
+debug = 1
+
+# WHY: 要件書の検証で繰り返し通る字形処理だけを最適化し、デバッグビルドでも初回表示の期限を維持する。
+[profile.dev.package.harfrust]
+opt-level = 2
+
+[profile.dev.package.read-fonts]
+opt-level = 2
+
+[profile.dev.package.font-types]
+opt-level = 2
+
+[lib]
+path = "src/lib.rs"
+
+[[test]]
+name = "drawio_katana_transfer"
+path = "tests/drawio_katana_transfer.rs"
+
+[[test]]
+name = "drawio_official_transfer"
+path = "tests/drawio_official_transfer.rs"
+
+[dependencies]
+anyhow = "1"
+katana-diagram-bridge = { git = "https://github.com/HiroyukiFuruno/katana-diagram-bridge.git", rev = "91ed387c850dbb7a25b14f4ca8a917a31f8e0a65" }
+katana-js-runtime = { git = "https://github.com/HiroyukiFuruno/katana-js-runtime.git", rev = "8f9624707b08328d0754eb8460acdcd0fd47b617" }
+katana-render-contract = { git = "https://github.com/HiroyukiFuruno/katana-render-contract.git", rev = "b2b18c2090f3b1c7e84df46fecc5a1bc0926ce2c" }
+katana-render-support = { git = "https://github.com/HiroyukiFuruno/katana-render-support.git", rev = "c9f13dbc11be213bb6b411161720f46028ff8468" }
+katana-render-drawio-assets = { path = "assets-crate" }
+katana-svg-engine = { git = "https://github.com/HiroyukiFuruno/katana-svg-engine.git", rev = "ab6002d8b2a7b3a93eb7a8ea2f1693bd9863cf15" }
+katana-render-html = { git = "https://github.com/HiroyukiFuruno/katana-render-html.git", rev = "e2a33900002000498c4dd165dccca03cd0b24613" }
+base64 = "0.23"
+brotli-decompressor = "6.4.2"
+clap = { version = "4", features = ["derive"] }
+cssparser = "0.38"
+data-url = "0.3"
+html5ever = "0.40"
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+markup5ever = "0.40"
+moka = { version = "0.12.16", features = ["sync"] }
+percent-encoding = "2.3"
+roxmltree = "0.21.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+sha2 = "0.11"
+taffy = { version = "0.16.1", default-features = false, features = ["std", "taffy_tree", "block_layout", "flexbox", "grid", "content_size", "parse"] }
+tendril = "0.5"
+tracing = "0.1"
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
+url = { version = "2.5", features = ["serde"] }
+xmltree = "0.12"
+
+[dev-dependencies]
+katana-render-support = { git = "https://github.com/HiroyukiFuruno/katana-render-support.git", rev = "c9f13dbc11be213bb6b411161720f46028ff8468", features = ["test-support"] }
+rstest = { version = "0.29.1", default-features = false }
+tempfile = "=3.27.0"
