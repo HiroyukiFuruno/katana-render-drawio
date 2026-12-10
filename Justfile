@@ -18,8 +18,16 @@ update:
     #!/usr/bin/env bash
     set -euo pipefail
     rustup update stable
-    node_version="$(npm view node version)"
-    [[ "$(npm exec --yes --package="node@$node_version" -- node --version)" == "v$node_version" ]]
+    node_version="$(curl --fail --silent --show-error --location --max-time 60 https://nodejs.org/dist/index.json |
+      python3 -c '
+    import json, re, sys
+    releases = (entry["version"][1:] for entry in json.load(sys.stdin))
+    stable = (version for version in releases if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version))
+    print(max(stable, key=lambda version: tuple(map(int, version.split(".")))))
+    ')"
+    if [[ "$(node --version)" != "v$node_version" ]]; then
+      [[ "$(npm exec --yes --package="node@$node_version" -- node --version)" == "v$node_version" ]]
+    fi
     cargo +stable upgrade --incompatible allow --pinned allow \
       --exclude katana-diagram-bridge --exclude katana-js-runtime --exclude katana-render-contract \
       --exclude katana-render-support --exclude katana-render-drawio-assets --exclude katana-svg-engine \
