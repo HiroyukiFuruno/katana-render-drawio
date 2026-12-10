@@ -13,6 +13,23 @@ RUNTIME_UPDATE_LOG_DIR := env_var_or_default("RUNTIME_UPDATE_LOG_DIR", "tmp/runt
 drawio-build:
     cargo build --locked --bin drawio
 
+# 所有する依存を更新し、静的HTMLを含む公開済み描画クレートとの版契約を維持する。
+update:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rustup update stable
+    node_version="$(npm view node version)"
+    [[ "$(npm exec --yes --package="node@$node_version" -- node --version)" == "v$node_version" ]]
+    cargo +stable upgrade --incompatible allow --pinned allow \
+      --exclude katana-diagram-bridge --exclude katana-js-runtime --exclude katana-render-contract \
+      --exclude katana-render-support --exclude katana-render-drawio-assets --exclude katana-svg-engine \
+      --exclude katana-render-html --exclude html5ever --exclude markup5ever
+    cargo +stable upgrade --incompatible allow --package html5ever --package markup5ever
+    cargo +stable update
+    bun update --latest '!katana-diagram-bridge-scripts' '!katana-render-validation'
+    bun install --frozen-lockfile
+    printf '%s\n' "$node_version" > .node-version
+
 # Update official Draw.io reference SVG / PNG fixtures in the owner checkout.
 drawio-reference fixtures:
     bun run scripts/drawio/diagram-update.ts --fixtures "{{fixtures}}" --output "{{fixtures}}/official" --drawio-js "{{DRAWIO_JS}}" --resources "{{DRAWIO_RESOURCE_DIR}}" --resource-manifest "{{DRAWIO_RESOURCE_MANIFEST}}"
