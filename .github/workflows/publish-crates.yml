@@ -37,7 +37,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: '1.100.1'
-      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@1e80032d426deda0a9f85b3f6add3f98d51fd2d8
+      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@84b4d253f0a018c30e3da9acb47cd9f6af85b89c
         with:
           mode: ${{ inputs.publish && 'publish' || 'check' }}
           package: ${{ inputs.package }}
