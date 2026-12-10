@@ -61,7 +61,8 @@ jobs:
         with:
           tool: just
       - run: bun install --frozen-lockfile
-      - run: bun run scripts/runtime-bundles/bundle-runtime.ts --check
+      - name: Regenerate and verify bundle bytes and classic generation provenance
+        run: bun run scripts/runtime-bundles/bundle-runtime.ts --check --classic-generation-evidence
       - run: bun run --bun playwright install chromium
       - run: brew install imagemagick
       - run: magick -version
