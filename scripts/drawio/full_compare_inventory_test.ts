@@ -23,9 +23,28 @@ function readCompareRecipes(source: string): CompareRecipes {
   const full = recipeBody(
     source,
     "drawio-compare-full min_score='99':",
+    "# Compare a Draw.io domain",
+  );
+  const fullOwner = recipeBody(
+    source,
+    "drawio-compare-full-owned min_score output:",
     "# Render Draw.io fixtures",
   );
-  const list = full.match(/printf '%s\\n' \\\n([\s\S]*?)\n\s*\| xargs/);
+  if (
+    !full.includes(
+      "just drawio-managed-compare drawio-full krr-drawio-full drawio-compare-full-owned {{quote(min_score)}}",
+    ) ||
+    !fullOwner.includes("just drawio-compare-full-loop {{quote(min_score)}} {{quote(output)}}")
+  ) {
+    throw new Error("Draw.io full compare must delegate through the managed full-loop recipe");
+  }
+  const fullLoopStart = source.indexOf("drawio-compare-full-loop min_score output:");
+  const fullLoopEnd = source.indexOf("[private]\ndrawio-compare-full-owned", fullLoopStart);
+  if (fullLoopStart < 0 || fullLoopEnd < 0) {
+    throw new Error("Unsupported Draw.io full-loop recipe layout");
+  }
+  const fullLoop = source.slice(fullLoopStart, fullLoopEnd);
+  const list = fullLoop.match(/printf '%s\\n' \\\n([\s\S]*?)\n\s*\| xargs/);
   if (list?.[1] === undefined) {
     throw new Error("Unsupported Draw.io full-domain list syntax");
   }
@@ -37,20 +56,43 @@ function readCompareRecipes(source: string): CompareRecipes {
   }
 
   const ci = recipeBody(source, "drawio-compare-ci min_score='99':", "# Compare basic Draw.io");
-  const ciCalls = [
-    ...ci.matchAll(
-      /just drawio-compare-prebuilt (tests\/fixtures\/drawio\/[^\s]+) "\{\{min_score\}\}" "\$output" (tests\/fixtures\/drawio\/[^\s]+)/g,
-    ),
-  ];
-  const ciCall = ciCalls[0];
-  if (ciCalls.length !== 1 || ciCall?.[1] === undefined || ciCall[2] === undefined) {
-    throw new Error("Unsupported Draw.io CI compare command");
+  if (
+    !/just drawio-managed-compare drawio-ci krr-drawio-ci drawio-compare-ci-owned \{\{quote\(min_score\)\}\}/.test(
+      ci,
+    )
+  ) {
+    throw new Error("Draw.io CI recipe must delegate through the managed owner wrapper");
+  }
+  const managed = recipeBody(
+    source,
+    "drawio-managed-compare family prefix owner_recipe min_score:",
+    "[private]\ndrawio-compare-ci-owned",
+  );
+  if (
+    !managed.includes("managed_validation_output") ||
+    !/--family \{\{quote\(family\)\}\} --output "\$output" -- just \{\{quote\(owner_recipe\)\}\} \{\{quote\(min_score\)\}\} "\$output"/.test(
+      managed,
+    )
+  ) {
+    throw new Error("Draw.io managed wrapper must invoke the selected owner recipe");
+  }
+  const ciOwner = recipeBody(
+    source,
+    "drawio-compare-ci-owned min_score run_root:",
+    "drawio-compare-full-prebuilt min_score:",
+  );
+  const ciCall = ciOwner.match(
+    /just drawio-compare-prebuilt (tests\/fixtures\/drawio\/[^\s]+) \{\{quote\(min_score\)\}\} "\$output" (tests\/fixtures\/drawio\/[^\s]+)/,
+  );
+  if (ciCall?.[1] === undefined || ciCall[2] === undefined) {
+    throw new Error("Unsupported Draw.io owner CI compare command");
   }
   if (
-    !/run_root="\$\(mktemp -d tmp\/krr-drawio-ci\.XXXXXX\)"/.test(ci) ||
-    !/output="\$run_root\/representative"/.test(ci)
+    !managed.includes('output={{quote("tmp/" + prefix + ".")}}') ||
+    !managed.includes("crypto.randomUUID()") ||
+    !ciOwner.includes('output={{quote(run_root + "/representative")}}')
   ) {
-    throw new Error("Draw.io CI output must be a new representative child directory");
+    throw new Error("Draw.io CI output must be a new managed representative child directory");
   }
   const prebuilt = recipeBody(
     source,
@@ -61,7 +103,7 @@ function readCompareRecipes(source: string): CompareRecipes {
     !prebuilt.includes('candidate-svg-rasterize.ts --binary "{{DRAWIO_BIN}}"') ||
     !prebuilt.includes("reference-compare.ts") ||
     !prebuilt.includes('candidate-svg-rasterize.ts --assert-output "{{output}}"') ||
-    !full.includes('"$3/$output_slug"')
+    !fullLoop.includes('"$3/$output_slug"')
   ) {
     throw new Error(
       "Draw.io comparison recipes do not use the owner rasterizer, fresh output guard, and score path",

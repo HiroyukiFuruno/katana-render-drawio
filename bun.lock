@@ -5,7 +5,7 @@
     "": {
       "name": "katana-render-drawio-validation",
       "devDependencies": {
-        "katana-diagram-bridge-scripts": "github:HiroyukiFuruno/katana-diagram-bridge#5e986cb10702f9f4c046d880abbbe0b5f4a63a97",
+        "katana-diagram-bridge-scripts": "github:HiroyukiFuruno/katana-svg-engine#a77af8ace07f1b2af0c35fac0a620a46aa02c462",
         "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#fc0aee950aa41e7cfa82f24cbb409bbf6cdbbe13",
       },
     },
@@ -27,7 +27,7 @@
 
     "@rollup/plugin-swc": ["@rollup/plugin-swc@0.4.1", "", { "dependencies": { "@rollup/pluginutils": "^5.0.1", "smob": "^1.4.0" }, "peerDependencies": { "@swc/core": "^1.3.0", "rollup": "^3.0.0||^4.0.0" }, "optionalPeers": ["rollup"] }, "sha512-widfnT1TbDc4hsV37PQ61ZoLGPJ7STZE4lQzA3gWKbcMfzjOgiGsoTYfSsq21H4J2UY1y3MKwejXTMkwN2tEtQ=="],
 
-    "@rollup/pluginutils": ["@rollup/pluginutils@5.6.0", "", { "dependencies": { "@types/estree": "^1.0.0", "estree-walker": "^2.0.2", "picomatch": "^4.0.2" }, "peerDependencies": { "rollup": "^1.20.0||^2.0.0||^3.0.0||^4.0.0||^5.0.0" }, "optionalPeers": ["rollup"] }, "sha512-sHGIxCuydUbd2Rr3eg5TQqXSIA5Gi7esaC0T+v1Wr4n2jbJMXb9r133pRajV+5HM3dgr0bJIQQPO6ZxXabFTYQ=="],
+    "@rollup/pluginutils": ["@rollup/pluginutils@5.6.1", "", { "dependencies": { "@types/estree": "^1.0.0", "estree-walker": "^2.0.2", "picomatch": "^4.0.4" }, "peerDependencies": { "rollup": "^1.20.0||^2.0.0||^3.0.0||^4.0.0||^5.0.0" }, "optionalPeers": ["rollup"] }, "sha512-UlITTvTz384lAedpWucinI8jncqZ8tTf4CqupMVwu5NAoLYkugx4qQuw6WhST2gYKjg5UKiklmg32imWF2bX8Q=="],
 
     "@rollup/rollup-android-arm-eabi": ["@rollup/rollup-android-arm-eabi@4.70.0", "", { "os": "android", "cpu": "arm" }, "sha512-GvblXKeO/rBZ4swnV598HlKjmdAx2W7GRP2qhl6I2gRrezdhbeSRsqBeIKuJt73QeuJ/JiHvvlJyRxs8GKlQyg=="],
 
@@ -149,7 +149,7 @@
 
     "is-reference": ["is-reference@1.2.1", "", { "dependencies": { "@types/estree": "*" } }, "sha512-U82MsXXiFIrjCK4otLT+o2NA2Cd2g5MLoOVXUZjIOhLurrRxpEXzI8O0KZHr3IjLvlAH1kTPYSuqer5T9ZVBKQ=="],
 
-    "katana-diagram-bridge-scripts": ["katana-diagram-bridge-scripts@github:HiroyukiFuruno/katana-diagram-bridge#5e986cb", { "dependencies": { "@rollup/plugin-commonjs": "29.1.0", "@rollup/plugin-node-resolve": "16.0.3", "@rollup/plugin-swc": "0.4.1", "@swc/core": "1.16.30", "acorn": "8.19.0", "css-tree": "3.2.1", "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#e4767453406930d8f51cd2bf1eb7cc9af071b0e5", "magic-string": "1.4.5", "rollup": "4.70.0", "source-map-js": "1.3.0", "terser": "5.51.4", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-diagram-bridge-5e986cb", "sha512-OHyJ9+LjnTmi3BvHgkl7o8zezjTaIvGggzA2uLi6IiDTztjk6HP9PMzh6JIo2MrcrRhLS5wNdgUNoW79Hoiqpg=="],
+    "katana-diagram-bridge-scripts": ["katana-diagram-bridge-scripts@github:HiroyukiFuruno/katana-svg-engine#a77af8a", { "dependencies": { "@rollup/plugin-commonjs": "29.1.0", "@rollup/plugin-node-resolve": "16.0.3", "@rollup/plugin-swc": "0.4.1", "@swc/core": "1.16.30", "acorn": "8.19.0", "css-tree": "3.2.1", "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#20fe608c5d585b31420aac7334e8d4f9855c3555", "magic-string": "1.4.5", "rollup": "4.70.0", "source-map-js": "1.3.0", "terser": "5.51.4", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-svg-engine-a77af8a", "sha512-t1waccnbR1t+Y3w0Z6XbtFfy819zbgp0mO4AUZMBfNn54tPF3ey9gwA67w410zMeWVQJOenRIYLYM9EmZlPaXw=="],
 
     "katana-render-validation": ["katana-render-validation@github:HiroyukiFuruno/katana-render-validation#fc0aee9", { "dependencies": { "@swc/core": "1.16.30", "acorn": "8.19.0", "acorn-loose": "8.5.2", "acorn-walk": "8.3.5", "magic-string": "1.4.5", "playwright": "1.65.2", "source-map-js": "1.3.0", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-render-validation-fc0aee9", "sha512-enmM3NAOx8MDdg+PfFsvjJtxTjrX5C948eU5Ut45QAFZ4Ag86y16XvJ6VvnWGFtGZB9pdlwzHGTcCYp1mk0kzg=="],
 
@@ -185,6 +185,6 @@
 
     "@rollup/plugin-commonjs/magic-string": ["magic-string@0.30.21", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
 
-    "katana-diagram-bridge-scripts/katana-render-validation": ["katana-render-validation@github:HiroyukiFuruno/katana-render-validation#e476745", { "dependencies": { "@swc/core": "1.16.30", "acorn": "8.19.0", "acorn-loose": "8.5.2", "acorn-walk": "8.3.5", "playwright": "1.65.2", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-render-validation-e476745", "sha512-e4vRK0ehm+JBTqL4hfmEZ+b2HboN0LtVGuH0P09IfHO5wN6KorQqFTwalO2ZX9FnFI3dYkMpf7aO5akgps9Vvg=="],
+    "katana-diagram-bridge-scripts/katana-render-validation": ["katana-render-validation@github:HiroyukiFuruno/katana-render-validation#20fe608", { "dependencies": { "@swc/core": "1.16.30", "acorn": "8.19.0", "acorn-loose": "8.5.2", "acorn-walk": "8.3.5", "magic-string": "1.4.5", "playwright": "1.65.2", "source-map-js": "1.3.0", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-render-validation-20fe608", "sha512-3UKOneK66LhAWlXixsUy1WetCW9YJ43s4ymc8y3fN2D44SB5BFKQP9u7Aacyc7JotQB+gf7/pKwR7l86wbzzcQ=="],
   }
 }

@@ -6,10 +6,20 @@ rust-version = "1.96.0"
 license = "MIT"
 description = "Native Draw.io diagram rendering for KatanA."
 publish = false
+# 比較と生成の入力は所有リポジトリの検証で使う。配布には生成済み資産を同梱する。
+exclude = [
+    "/src/markdown/drawio_renderer/js_runtime/resources/",
+    "/vendor/drawio/32.8.0/drawio.min.js",
+    "/tests/fixtures/drawio/**/official/**/*.png",
+    "/tests/fixtures/drawio/**/official/**/*.svg",
+    # CLIのrasterize回帰はこのディレクトリのSVGを入力に使う。
+    "!/tests/fixtures/drawio/basic/official/*.svg",
+]
 autotests = false
 
 [workspace]
 resolver = "2"
+members = ["assets-crate"]
 
 [profile.dev]
 debug = 1
@@ -51,7 +61,7 @@ katana-diagram-bridge = { git = "https://github.com/HiroyukiFuruno/katana-diagra
 katana-js-runtime = { git = "https://github.com/HiroyukiFuruno/katana-js-runtime.git", rev = "8f9624707b08328d0754eb8460acdcd0fd47b617" }
 katana-render-contract = { git = "https://github.com/HiroyukiFuruno/katana-render-contract.git", rev = "b2b18c2090f3b1c7e84df46fecc5a1bc0926ce2c" }
 katana-render-support = { git = "https://github.com/HiroyukiFuruno/katana-render-support.git", rev = "c9f13dbc11be213bb6b411161720f46028ff8468" }
-katana-render-drawio-assets = { path = "assets-crate" }
+katana-render-drawio-assets = "=0.4.26"
 katana-svg-engine = { git = "https://github.com/HiroyukiFuruno/katana-svg-engine.git", rev = "ab6002d8b2a7b3a93eb7a8ea2f1693bd9863cf15" }
 katana-render-html = { git = "https://github.com/HiroyukiFuruno/katana-render-html.git", rev = "e2a33900002000498c4dd165dccca03cd0b24613" }
 base64 = "0.23"

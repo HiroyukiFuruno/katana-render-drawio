@@ -8,38 +8,51 @@ DRAWIO_JS := env_var_or_default("DRAWIO_JS", "vendor/drawio/32.8.0/drawio.min.js
 DRAWIO_RESOURCE_DIR := "src/markdown/drawio_renderer/js_runtime/resources"
 DRAWIO_RESOURCE_MANIFEST := DRAWIO_RESOURCE_DIR + "/drawio-resource-manifest.json"
 DRAWIO_OUTPUT_BASE := env_var_or_default("DRAWIO_OUTPUT_BASE", "tmp")
+RUNTIME_UPDATE_LOG_DIR := env_var_or_default("RUNTIME_UPDATE_LOG_DIR", "tmp/runtime-update-logs")
 
 drawio-build:
     cargo build --locked --bin drawio
 
+# 所有する依存を更新し、静的HTMLを含む公開済み描画クレートとの版契約を維持する。
+update:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rustup update stable
+    node_version="$(curl --fail --silent --show-error --location --max-time 60 https://nodejs.org/dist/index.json |
+      python3 -c '
+    import json, re, sys
+    releases = (entry["version"][1:] for entry in json.load(sys.stdin))
+    stable = (version for version in releases if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version))
+    print(max(stable, key=lambda version: tuple(map(int, version.split(".")))))
+    ')"
+    if [[ "$(node --version)" != "v$node_version" ]]; then
+      [[ "$(npm exec --yes --package="node@$node_version" -- node --version)" == "v$node_version" ]]
+    fi
+    cargo +stable upgrade --incompatible allow --pinned allow \
+      --exclude katana-diagram-bridge --exclude katana-js-runtime --exclude katana-render-contract \
+      --exclude katana-render-support --exclude katana-render-drawio-assets --exclude katana-svg-engine \
+      --exclude katana-render-html --exclude html5ever --exclude markup5ever
+    cargo +stable upgrade --incompatible allow --package html5ever --package markup5ever
+    cargo +stable update
+    bun update --latest '!katana-diagram-bridge-scripts' '!katana-render-validation'
+    bun install --frozen-lockfile
+    printf '%s\n' "$node_version" > .node-version
+
+# Update official Draw.io reference SVG / PNG fixtures in the owner checkout.
+drawio-reference fixtures:
+    bun run scripts/drawio/diagram-update.ts --fixtures "{{fixtures}}" --output "{{fixtures}}/official" --drawio-js "{{DRAWIO_JS}}" --resources "{{DRAWIO_RESOURCE_DIR}}" --resource-manifest "{{DRAWIO_RESOURCE_MANIFEST}}"
+
+# Write official references to a fresh caller-owned directory.
 drawio-reference-output fixtures output:
     bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
     bun run scripts/drawio/diagram-update.ts --fixtures "{{fixtures}}" --output "{{output}}" --drawio-js "{{DRAWIO_JS}}" --resources "{{DRAWIO_RESOURCE_DIR}}" --resource-manifest "{{DRAWIO_RESOURCE_MANIFEST}}"
 
-drawio-compare-prebuilt fixtures min_score='99' output='tmp/krr-drawio' baseline='':
-    bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
-    just drawio-render-prebuilt "{{fixtures}}" "{{output}}/rendered"
-    just drawio-reference-output "{{fixtures}}" "{{output}}/official"
-    bun run scripts/drawio/candidate-svg-rasterize.ts --binary "{{DRAWIO_BIN}}" --fixtures "{{fixtures}}" --candidate-svg "{{output}}/rendered" --official "{{output}}/official" --output "{{output}}/rendered-native"
-    @if [ -n "{{baseline}}" ]; then \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-native" --output "{{output}}/comparison" --min-score "{{min_score}}" --baseline "{{baseline}}"; \
-    else \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-native" --output "{{output}}/comparison" --min-score "{{min_score}}"; \
-    fi
-
-# Compare representative Draw.io patterns for CI/CD.
-drawio-compare-ci min_score='99': drawio-build
-    @set -euo pipefail; mkdir -p tmp; run_root="$(mktemp -d tmp/krr-drawio-ci.XXXXXX)"; output="$run_root/representative"; echo "Draw.io comparison output: $output"; just drawio-compare-prebuilt tests/fixtures/drawio/representative "{{min_score}}" "$output" tests/fixtures/drawio/representative/score-baseline.json
-
-# Compare basic Draw.io
-
-# Compare full Draw.io fixture sets for local release validation.
-drawio-compare-full min_score='99': drawio-build
-    just drawio-compare-full-prebuilt "{{min_score}}"
-
-[private]
-drawio-compare-full-prebuilt min_score:
-    @set -euo pipefail; mkdir -p "{{DRAWIO_OUTPUT_BASE}}"; output="$(mktemp -d "{{DRAWIO_OUTPUT_BASE}}/krr-drawio-full.XXXXXX")"; echo "Draw.io comparison output: $output"; mkdir -p "$output/logs"; root="tests/fixtures/drawio"; printf '%s\n' \
+# Update all committed Draw.io reference SVG / PNG fixtures.
+drawio-reference-all:
+    @set -euo pipefail; \
+    mkdir -p "{{RUNTIME_UPDATE_LOG_DIR}}"; \
+    root="tests/fixtures/drawio"; \
+    printf '%s\n' \
       "$root/basic" \
       "$root/official/diagrams" \
       "$root/official/examples" \
@@ -65,7 +78,85 @@ drawio-compare-full-prebuilt min_score:
       "$root/official/templates/uml" \
       "$root/official/templates/venn" \
       "$root/official/templates/world" \
-      | xargs -P "{{FIXTURE_JOBS}}" -I {} bash -c 'slug=${1#tests/fixtures/drawio/}; output_slug=${slug//\//-}; log="$3/logs/drawio-compare-$output_slug.log"; if just drawio-compare-prebuilt "$1" "$2" "$3/$output_slug" >"$log" 2>&1; then echo "drawio compare passed: $slug (log: $log)"; else echo "drawio compare failed: $slug" >&2; tail -n 80 "$log" >&2; exit 1; fi' _ {} "{{min_score}}" "$output"
+      "$root/representative" \
+      | xargs -P "{{FIXTURE_JOBS}}" -I {} bash -c 'slug=${1#tests/fixtures/drawio/}; log="{{RUNTIME_UPDATE_LOG_DIR}}/drawio-reference-${slug//\//-}.log"; if just drawio-reference "$1" >"$log" 2>&1; then echo "drawio reference passed: $slug (log: $log)"; else echo "drawio reference failed: $slug (log: $log)" >&2; tail -n 80 "$log" >&2; exit 1; fi' _ {}
+
+drawio-compare-prebuilt fixtures min_score='99' output='tmp/krr-drawio' baseline='':
+    bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
+    just drawio-render-prebuilt "{{fixtures}}" "{{output}}/rendered"
+    just drawio-reference-output "{{fixtures}}" "{{output}}/official"
+    bun run scripts/drawio/candidate-svg-rasterize.ts --binary "{{DRAWIO_BIN}}" --fixtures "{{fixtures}}" --candidate-svg "{{output}}/rendered" --official "{{output}}/official" --output "{{output}}/rendered-native"
+    @if [ -n "{{baseline}}" ]; then \
+      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-native" --output "{{output}}/comparison" --min-score "{{min_score}}" --baseline "{{baseline}}"; \
+    else \
+      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-native" --output "{{output}}/comparison" --min-score "{{min_score}}"; \
+    fi
+
+# Compare representative Draw.io patterns for CI/CD.
+drawio-compare-ci min_score='99':
+    just drawio-managed-compare drawio-ci krr-drawio-ci drawio-compare-ci-owned {{quote(min_score)}}
+
+# Compare basic Draw.io
+drawio-compare-basic min_score='99':
+    just drawio-build
+    just drawio-compare-prebuilt tests/fixtures/drawio/basic "{{min_score}}" tmp/krr-drawio-basic
+
+# Compare full Draw.io fixture sets for local release validation.
+drawio-compare-full min_score='99':
+    just drawio-managed-compare drawio-full krr-drawio-full drawio-compare-full-owned {{quote(min_score)}}
+
+# Compare a Draw.io domain using a built owner binary.
+drawio-compare fixtures min_score='99' output='tmp/krr-drawio' baseline='':
+    bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
+    just drawio-build
+    just drawio-compare-prebuilt "{{fixtures}}" "{{min_score}}" "{{output}}" "{{baseline}}"
+
+[private]
+drawio-managed-compare family prefix owner_recipe min_score:
+    @set -euo pipefail; output={{quote("tmp/" + prefix + ".")}}"$(bun -e 'process.stdout.write(crypto.randomUUID())')"; python3 -B -c 'import sys; from pathlib import Path; sys.path.insert(0, "node_modules/katana-render-validation/scripts/hooks"); import managed_validation_output as m; raise SystemExit(m.main(sys.argv[1:], root=Path.cwd()))' --family {{quote(family)}} --output "$output" -- just {{quote(owner_recipe)}} {{quote(min_score)}} "$output"
+
+[private]
+drawio-compare-ci-owned min_score run_root:
+    just drawio-build
+    @set -euo pipefail; output={{quote(run_root + "/representative")}}; echo "Draw.io comparison output: $output"; just drawio-compare-prebuilt tests/fixtures/drawio/representative {{quote(min_score)}} "$output" tests/fixtures/drawio/representative/score-baseline.json
+
+drawio-compare-full-prebuilt min_score:
+    @set -euo pipefail; mkdir -p "{{DRAWIO_OUTPUT_BASE}}"; output="$(mktemp -d "{{DRAWIO_OUTPUT_BASE}}/krr-drawio-full.XXXXXX")"; just drawio-compare-full-loop "{{min_score}}" "$output"
+
+[private]
+drawio-compare-full-loop min_score output:
+    @set -euo pipefail; output={{quote(output)}}; echo "Draw.io comparison output: $output"; mkdir -p "$output/logs"; root="tests/fixtures/drawio"; printf '%s\n' \
+      "$root/basic" \
+      "$root/official/diagrams" \
+      "$root/official/examples" \
+      "$root/official/blog" \
+      "$root/official/templates/aws" \
+      "$root/official/templates/azure" \
+      "$root/official/templates/basic" \
+      "$root/official/templates/business" \
+      "$root/official/templates/charts" \
+      "$root/official/templates/education" \
+      "$root/official/templates/engineering" \
+      "$root/official/templates/flowcharts" \
+      "$root/official/templates/gcp" \
+      "$root/official/templates/ibm-cloud" \
+      "$root/official/templates/infographic" \
+      "$root/official/templates/layout" \
+      "$root/official/templates/maps" \
+      "$root/official/templates/network" \
+      "$root/official/templates/other" \
+      "$root/official/templates/plans" \
+      "$root/official/templates/software" \
+      "$root/official/templates/tables" \
+      "$root/official/templates/uml" \
+      "$root/official/templates/venn" \
+      "$root/official/templates/world" \
+      | xargs -P "{{FIXTURE_JOBS}}" -I {} bash -c 'slug=${1#tests/fixtures/drawio/}; output_slug=${slug//\//-}; log="$3/logs/drawio-compare-$output_slug.log"; if just drawio-compare-prebuilt "$1" "$2" "$3/$output_slug" >"$log" 2>&1; then echo "drawio compare passed: $slug (log: $log)"; else echo "drawio compare failed: $slug" >&2; tail -n 80 "$log" >&2; exit 1; fi' _ {} {{quote(min_score)}} "$output"
+
+[private]
+drawio-compare-full-owned min_score output:
+    just drawio-build
+    just drawio-compare-full-loop {{quote(min_score)}} {{quote(output)}}
 
 # Render Draw.io fixtures
 drawio-render fixtures output='tmp/krr-drawio-rendered': drawio-build
@@ -79,3 +170,7 @@ drawio-render-prebuilt fixtures output='tmp/krr-drawio-rendered':
       slug=$(basename "$file" .drawio); \
       "{{DRAWIO_BIN}}" render --input "$file" --output "{{output}}/$slug.svg"; \
     done
+
+# Render Draw.io fixtures for a timing smoke check.
+drawio-bench fixtures:
+    @start=$(date +%s); just drawio-render "{{fixtures}}" tmp/krr-drawio-bench; end=$(date +%s); elapsed=$((end - start)); echo "drawio fixtures rendered in ${elapsed}s"
