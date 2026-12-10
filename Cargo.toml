@@ -6,6 +6,13 @@ rust-version = "1.96.0"
 license = "MIT"
 description = "Native Draw.io diagram rendering for KatanA."
 publish = false
+# 比較と生成の入力は所有リポジトリの検証で使う。配布には生成済み資産を同梱する。
+exclude = [
+    "/src/markdown/drawio_renderer/js_runtime/resources/",
+    "/vendor/drawio/32.8.0/drawio.min.js",
+    "/tests/fixtures/drawio/**/official/**/*.png",
+    "/tests/fixtures/drawio/**/official/**/*.svg",
+]
 autotests = false
 
 [workspace]
