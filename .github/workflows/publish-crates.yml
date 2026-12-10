@@ -1,0 +1,45 @@
+name: Publish crates
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload the verified version to crates.io
+        type: boolean
+        required: true
+        default: false
+      package:
+        description: Package to check or publish
+        type: string
+        required: false
+        default: katana-render-drawio-assets
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: crates-io-publication
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Verify and publish owned crates
+    if: github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: '1.100.1'
+      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@84b4d253f0a018c30e3da9acb47cd9f6af85b89c
+        with:
+          mode: ${{ inputs.publish && 'publish' || 'check' }}
+          package: ${{ inputs.package || 'katana-render-drawio-assets' }}
+          registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}

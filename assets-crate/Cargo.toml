@@ -4,7 +4,7 @@ version = "0.4.26"
 edition = "2024"
 rust-version = "1.96.0"
 license = "MIT"
-publish = false
+description = "Embedded Draw.io runtime and device-library assets for the KatanA renderer."
 
 [lib]
 path = "src/lib.rs"
