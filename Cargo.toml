@@ -12,6 +12,8 @@ exclude = [
     "/vendor/drawio/32.8.0/drawio.min.js",
     "/tests/fixtures/drawio/**/official/**/*.png",
     "/tests/fixtures/drawio/**/official/**/*.svg",
+    # CLIのrasterize回帰はこのディレクトリのSVGを入力に使う。
+    "!/tests/fixtures/drawio/basic/official/*.svg",
 ]
 autotests = false
 
