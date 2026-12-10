@@ -1150,7 +1150,7 @@ dependencies = [
  "katana-diagram-bridge",
  "katana-js-runtime",
  "katana-render-contract",
- "katana-render-drawio-assets",
+ "katana-render-drawio-assets 0.4.26 (registry+https://github.com/rust-lang/crates.io-index)",
  "katana-render-html",
  "katana-render-support",
  "katana-svg-engine",
@@ -1175,6 +1175,12 @@ dependencies = [
 [[package]]
 name = "katana-render-drawio-assets"
 version = "0.4.26"
+
+[[package]]
+name = "katana-render-drawio-assets"
+version = "0.4.26"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "84e227573f6a19b2fd98643fae81daf2b57badd00f19567b806b4591d6e51424"
 
 [[package]]
 name = "katana-render-html"
