@@ -159,6 +159,25 @@ fn bundled_canonical_icon_does_not_require_the_remote_transport() -> Result<(), 
     Ok(())
 }
 
+#[test]
+fn invalid_bundled_icon_cannot_be_replaced_by_the_remote_transport() -> Result<(), String> {
+    let path = "data/icons/business-collection-2027/60/cart-9-128.png";
+    let url = Url::parse(&format!("https://icons.diagrams.net/iconfinder/{path}"))
+        .map_err(|error| error.to_string())?;
+    let mut broken = super::super::drawio_resource(path.to_owned(), ICON);
+    broken.content = "!".to_owned();
+    let transport = BundledIconTransport {
+        resources: &[broken],
+        remote: FakeTransport,
+    };
+    let cache = Cache::new(MAX_TOTAL_BYTES as u64);
+    let error = load_urls([url], &transport, &cache, Instant::now() + TOTAL_TIMEOUT)
+        .err()
+        .ok_or("invalid bundled icon must be rejected")?;
+    assert!(error.starts_with("Bundled Draw.io icon could not be decoded:"));
+    Ok(())
+}
+
 struct InvalidImageTransport;
 
 impl IconTransport for InvalidImageTransport {
