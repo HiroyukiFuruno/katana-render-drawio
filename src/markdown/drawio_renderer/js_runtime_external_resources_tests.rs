@@ -120,6 +120,45 @@ impl IconTransport for FailedTransport {
     }
 }
 
+#[test]
+fn bundled_canonical_icon_does_not_require_the_remote_transport() -> Result<(), String> {
+    let path = "data/icons/business-collection-2027/60/cart-9-128.png";
+    let url = Url::parse(&format!("https://icons.diagrams.net/iconfinder/{path}"))
+        .map_err(|error| error.to_string())?;
+    let bundled = [super::super::drawio_resource(path.to_owned(), ICON)];
+    let cache = Cache::new(MAX_TOTAL_BYTES as u64);
+    let deadline = Instant::now() + TOTAL_TIMEOUT;
+    let resources = load_urls(
+        [url.clone()],
+        &BundledIconTransport {
+            resources: &bundled,
+            remote: FailedTransport,
+        },
+        &cache,
+        deadline,
+    )?;
+    assert_eq!(resources.len(), 1);
+    assert!(resources[0].external);
+    assert_eq!(resources[0].path, path);
+    assert_eq!(resources[0].content, bundled[0].content);
+    let uncached = Cache::new(MAX_TOTAL_BYTES as u64);
+    assert_eq!(
+        load_urls(
+            [url],
+            &BundledIconTransport {
+                resources: &[],
+                remote: FailedTransport,
+            },
+            &uncached,
+            deadline,
+        )
+        .err()
+        .as_deref(),
+        Some("transport unavailable")
+    );
+    Ok(())
+}
+
 struct InvalidImageTransport;
 
 impl IconTransport for InvalidImageTransport {

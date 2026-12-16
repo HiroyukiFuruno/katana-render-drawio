@@ -17,7 +17,8 @@ impl DrawioResourceCatalog {
         let selector = DrawioResourceSelector::new(source);
         let mut resources = Vec::new();
         DrawioResourceArchive::collect(&selector, &mut resources)?;
-        resources.extend(external::load(source)?);
+        let external_resources = external::load(source, &resources)?;
+        resources.extend(external_resources);
         Ok(resources)
     }
 }

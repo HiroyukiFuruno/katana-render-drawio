@@ -9,6 +9,33 @@ const resourcesDir = path.resolve(
 const manifestPath = path.join(resourcesDir, "drawio-resource-manifest.json");
 
 describe("OfficialDrawioResourceResolver", () => {
+  test("uses the pinned local icon for the official icon proxy URL", async () => {
+    const resolver = new OfficialDrawioResourceResolver(resourcesDir, manifestPath);
+    const icon = fs
+      .readFileSync(
+        path.join(
+          resourcesDir,
+          "data/icons/business-collection-2027/60/cart-9-128.png",
+        ),
+      )
+      .toString("base64");
+
+    const resolved = await resolver.resolveSvg(
+      '<svg><image href="https://icons.diagrams.net/iconfinder/data/icons/business-collection-2027/60/cart-9-128.png"/></svg>',
+    );
+
+    expect(resolved).toContain(`href="data:image/png;base64,${icon}"`);
+  });
+
+  test("does not promote an invalid official icon URL to a local resource", async () => {
+    const resolver = new OfficialDrawioResourceResolver(resourcesDir, manifestPath);
+    const url =
+      "https://icons.diagrams.net/iconfinder/data/icons/business-collection-2027/60/cart-9-128.png?unexpected=1";
+    const resolved = await resolver.resolveSvg(`<svg><image href="${url}"/></svg>`);
+
+    expect(resolved).toContain(`href="${url}"`);
+  });
+
   test("maps versioned Arista URLs to original local SVG assets", async () => {
     const resolver = new OfficialDrawioResourceResolver(resourcesDir, manifestPath);
     const svg = await resolver.resolveSvg(
