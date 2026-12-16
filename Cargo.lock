@@ -1158,7 +1158,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "taffy 0.17.0",
  "tempfile",
  "tendril",
  "thiserror",
@@ -1205,7 +1204,7 @@ dependencies = [
  "sha2",
  "simplecss",
  "svgtypes",
- "taffy 0.16.1",
+ "taffy",
  "tendril",
  "thiserror",
  "tiny-skia",
@@ -2259,19 +2258,6 @@ name = "taffy"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0540afe6467b1fe9ac55f748212d517f3ae349e77c00aaafb3e57095576c2c8b"
-dependencies = [
- "cssparser",
- "rustc-hash",
- "serde",
- "slotmap",
- "smallvec",
-]
-
-[[package]]
-name = "taffy"
-version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53d148f24fdaab91dc43a46c92c0f7e5723ed36d5a6b1f3c7bda93203420a574"
 dependencies = [
  "cssparser",
  "rustc-hash",
