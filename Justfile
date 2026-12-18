@@ -3,6 +3,7 @@
 
 JOBS := env_var_or_default("JOBS", "2")
 FIXTURE_JOBS := env_var_or_default("FIXTURE_JOBS", JOBS)
+DRAWIO_RENDER_JOBS := env_var_or_default("DRAWIO_RENDER_JOBS", "auto")
 DRAWIO_BIN := env_var_or_default("DRAWIO_BIN", env_var_or_default("CARGO_TARGET_DIR", "target") + "/debug/drawio")
 DRAWIO_JS := env_var_or_default("DRAWIO_JS", "vendor/drawio/32.8.0/drawio.min.js")
 DRAWIO_RESOURCE_DIR := "src/markdown/drawio_renderer/js_runtime/resources"
@@ -45,7 +46,7 @@ drawio-reference fixtures:
 # Write official references to a fresh caller-owned directory.
 drawio-reference-output fixtures output:
     bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
-    bun run scripts/drawio/diagram-update.ts --fixtures "{{fixtures}}" --output "{{output}}" --drawio-js "{{DRAWIO_JS}}" --resources "{{DRAWIO_RESOURCE_DIR}}" --resource-manifest "{{DRAWIO_RESOURCE_MANIFEST}}"
+    bun run scripts/drawio/official-reference-materialize.ts --fixtures "{{fixtures}}" --output "{{output}}" --drawio-js "{{DRAWIO_JS}}" --resources "{{DRAWIO_RESOURCE_DIR}}" --resource-manifest "{{DRAWIO_RESOURCE_MANIFEST}}"
 
 # Update all committed Draw.io reference SVG / PNG fixtures.
 drawio-reference-all:
@@ -81,15 +82,14 @@ drawio-reference-all:
       "$root/representative" \
       | xargs -P "{{FIXTURE_JOBS}}" -I {} bash -c 'slug=${1#tests/fixtures/drawio/}; log="{{RUNTIME_UPDATE_LOG_DIR}}/drawio-reference-${slug//\//-}.log"; if just drawio-reference "$1" >"$log" 2>&1; then echo "drawio reference passed: $slug (log: $log)"; else echo "drawio reference failed: $slug (log: $log)" >&2; tail -n 80 "$log" >&2; exit 1; fi' _ {}
 
+# 計時記録はfixtureの同一性を観測するもので、品質や再利用可否の証明には使わない。
 drawio-compare-prebuilt fixtures min_score='99' output='tmp/krr-drawio' baseline='':
-    bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
-    just drawio-render-prebuilt "{{fixtures}}" "{{output}}/rendered"
-    just drawio-reference-output "{{fixtures}}" "{{output}}/official"
-    bun run scripts/drawio/candidate-svg-rasterize.ts --binary "{{DRAWIO_BIN}}" --fixtures "{{fixtures}}" --candidate-svg "{{output}}/rendered" --official "{{output}}/official" --output "{{output}}/rendered-native"
-    @if [ -n "{{baseline}}" ]; then \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-native" --output "{{output}}/comparison" --min-score "{{min_score}}" --baseline "{{baseline}}"; \
-    else \
-      bun run scripts/drawio/reference-compare.ts --official "{{output}}/official" --katana "{{output}}/rendered-native" --output "{{output}}/comparison" --min-score "{{min_score}}"; \
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ "${DRAWIO_FIXTURE_PIPELINE:-0}" == 1 && -z {{quote(baseline)}} ]]; then
+      bun scripts/drawio/compare_fixture_pipeline.ts {{quote(fixtures)}} {{quote(min_score)}} {{quote(output)}} {{quote(DRAWIO_BIN)}} {{quote(DRAWIO_JS)}} {{quote(DRAWIO_RESOURCE_DIR)}}
+    else
+      bash scripts/drawio/compare_prebuilt.sh {{quote(fixtures)}} {{quote(min_score)}} {{quote(output)}} {{quote(baseline)}} {{quote(DRAWIO_BIN)}}
     fi
 
 # Compare representative Draw.io patterns for CI/CD.
@@ -125,6 +125,7 @@ drawio-compare-full-prebuilt min_score:
 
 [private]
 drawio-compare-full-loop min_score output:
+    bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/full_compare_inventory_test.ts
     @set -euo pipefail; output={{quote(output)}}; echo "Draw.io comparison output: $output"; mkdir -p "$output/logs"; root="tests/fixtures/drawio"; printf '%s\n' \
       "$root/basic" \
       "$root/official/diagrams" \
@@ -151,7 +152,7 @@ drawio-compare-full-loop min_score output:
       "$root/official/templates/uml" \
       "$root/official/templates/venn" \
       "$root/official/templates/world" \
-      | xargs -P "{{FIXTURE_JOBS}}" -I {} bash -c 'slug=${1#tests/fixtures/drawio/}; output_slug=${slug//\//-}; log="$3/logs/drawio-compare-$output_slug.log"; if just drawio-compare-prebuilt "$1" "$2" "$3/$output_slug" >"$log" 2>&1; then echo "drawio compare passed: $slug (log: $log)"; else echo "drawio compare failed: $slug" >&2; tail -n 80 "$log" >&2; exit 1; fi' _ {} {{quote(min_score)}} "$output"
+      | xargs -P "{{FIXTURE_JOBS}}" -I {} bash -c 'slug=${1#tests/fixtures/drawio/}; output_slug=${slug//\//-}; log="$3/logs/drawio-compare-$output_slug.log"; if DRAWIO_ACTIVE_GROUPS="$4" just drawio-compare-prebuilt "$1" "$2" "$3/$output_slug" >"$log" 2>&1; then echo "drawio compare passed: $slug (log: $log)"; else echo "drawio compare failed: $slug" >&2; tail -n 80 "$log" >&2; exit 1; fi' _ {} {{quote(min_score)}} "$output" {{quote(FIXTURE_JOBS)}}
 
 [private]
 drawio-compare-full-owned min_score output:
@@ -164,12 +165,7 @@ drawio-render fixtures output='tmp/krr-drawio-rendered': drawio-build
 
 drawio-render-prebuilt fixtures output='tmp/krr-drawio-rendered':
     bun run scripts/drawio/candidate-svg-rasterize.ts --assert-output "{{output}}"
-    @mkdir -p "$(dirname "{{output}}")"
-    @mkdir "{{output}}"
-    @set -e; for file in "{{fixtures}}"/*.drawio; do \
-      slug=$(basename "$file" .drawio); \
-      "{{DRAWIO_BIN}}" render --input "$file" --output "{{output}}/$slug.svg"; \
-    done
+    bun run scripts/drawio/render_parallel.ts --binary {{quote(DRAWIO_BIN)}} --fixtures {{quote(fixtures)}} --output {{quote(output)}} --parallel {{quote(DRAWIO_RENDER_JOBS)}}
 
 # Render Draw.io fixtures for a timing smoke check.
 drawio-bench fixtures:

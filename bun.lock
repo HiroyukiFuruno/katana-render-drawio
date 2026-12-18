@@ -6,7 +6,7 @@
       "name": "katana-render-drawio-validation",
       "devDependencies": {
         "katana-diagram-bridge-scripts": "github:HiroyukiFuruno/katana-svg-engine#a77af8ace07f1b2af0c35fac0a620a46aa02c462",
-        "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#fc0aee950aa41e7cfa82f24cbb409bbf6cdbbe13",
+        "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#aa849302d0bb5735e494a2183d073bb0a64fad4b",
       },
     },
   },
@@ -151,7 +151,7 @@
 
     "katana-diagram-bridge-scripts": ["katana-diagram-bridge-scripts@github:HiroyukiFuruno/katana-svg-engine#a77af8a", { "dependencies": { "@rollup/plugin-commonjs": "29.1.0", "@rollup/plugin-node-resolve": "16.0.3", "@rollup/plugin-swc": "0.4.1", "@swc/core": "1.16.30", "acorn": "8.19.0", "css-tree": "3.2.1", "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#20fe608c5d585b31420aac7334e8d4f9855c3555", "magic-string": "1.4.5", "rollup": "4.70.0", "source-map-js": "1.3.0", "terser": "5.51.4", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-svg-engine-a77af8a", "sha512-t1waccnbR1t+Y3w0Z6XbtFfy819zbgp0mO4AUZMBfNn54tPF3ey9gwA67w410zMeWVQJOenRIYLYM9EmZlPaXw=="],
 
-    "katana-render-validation": ["katana-render-validation@github:HiroyukiFuruno/katana-render-validation#fc0aee9", { "dependencies": { "@swc/core": "1.16.30", "acorn": "8.19.0", "acorn-loose": "8.5.2", "acorn-walk": "8.3.5", "magic-string": "1.4.5", "playwright": "1.65.2", "source-map-js": "1.3.0", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-render-validation-fc0aee9", "sha512-enmM3NAOx8MDdg+PfFsvjJtxTjrX5C948eU5Ut45QAFZ4Ag86y16XvJ6VvnWGFtGZB9pdlwzHGTcCYp1mk0kzg=="],
+    "katana-render-validation": ["katana-render-validation@github:HiroyukiFuruno/katana-render-validation#aa84930", { "dependencies": { "@swc/core": "1.16.30", "acorn": "8.19.0", "acorn-loose": "8.5.2", "acorn-walk": "8.3.5", "magic-string": "1.4.5", "playwright": "1.65.2", "source-map-js": "1.3.0", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-render-validation-aa84930", "sha512-1bJ64IG3eszFJ6DgtN8LrrKj84IfgF2zpHnsfurF2t73Mto5vgjtDEaXHQjSJWEIaS9XfcAnl5SDZN8AuPMGnw=="],
 
     "magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 

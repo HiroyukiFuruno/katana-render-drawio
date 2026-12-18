@@ -6,8 +6,13 @@ import {
   type DrawioRendererOptions,
   type DrawioRenderFixture,
   expandHome,
-  OfficialDrawioRenderer,
 } from "./official-renderer";
+import {
+  renderOfficialFixtures,
+  resolveOfficialParallelism,
+  systemOfficialParallelismInputs,
+} from "./official-render-worker";
+import { loadOfficialFixtureEventContext } from "./official-fixture-event-context";
 
 interface CliParsedOptions extends DrawioRendererOptions {
   fixturesDir: string;
@@ -82,26 +87,28 @@ class DrawioDiagramUpdate {
   async run() {
     this.validate();
     fs.mkdirSync(this.options.outputDir, { recursive: true });
-    const renderer = new OfficialDrawioRenderer(this.options);
-    await this.renderFixtures(
-      renderer,
-      new DrawioFixtureRepository(this.options.fixturesDir).list(),
-    );
-  }
-
-  private async renderFixtures(renderer: OfficialDrawioRenderer, fixtures: DrawioRenderFixture[]) {
-    await renderer.start();
-    await this.renderStartedFixtures(renderer, fixtures).finally(() => renderer.stop());
-  }
-
-  private async renderStartedFixtures(
-    renderer: OfficialDrawioRenderer,
-    fixtures: DrawioRenderFixture[],
-  ) {
-    for (const fixture of fixtures) {
-      await renderer.render(fixture);
-      console.log(`updated ${fixture.slug}`);
+    const eventContext = loadOfficialFixtureEventContext(this.options.outputDir);
+    const fixtures = new DrawioFixtureRepository(this.options.fixturesDir).list();
+    if (fixtures.length === 0) {
+      eventContext?.finish();
+      return;
     }
+    const requested = process.env.DRAWIO_REFERENCE_JOBS ?? "auto";
+    const parallelism = resolveOfficialParallelism(
+      requested,
+      fixtures.length,
+      systemOfficialParallelismInputs(fixtures.length),
+    );
+    console.error(
+      `Draw.io official: fixtures=${fixtures.length} parallel=${parallelism} mode=${requested === "auto" ? "auto" : "explicit"}`,
+    );
+    await renderOfficialFixtures({
+      ...this.options,
+      fixtures,
+      parallelism,
+      onFixtureComplete: eventContext?.notify,
+    });
+    eventContext?.finish();
   }
 
   private validate() {

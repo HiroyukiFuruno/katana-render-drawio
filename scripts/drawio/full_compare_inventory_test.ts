@@ -19,6 +19,15 @@ function recipeBody(source: string, header: string, nextHeader: string): string 
   return source.slice(start, end);
 }
 
+function validateManagedOutput(managed: string, ciOwner: string): void {
+  if (
+    !managed.includes('output={{quote("tmp/" + prefix + ".")}}') ||
+    !managed.includes("crypto.randomUUID()") ||
+    !ciOwner.includes('output={{quote(run_root + "/representative")}}')
+  )
+    throw new Error("Draw.io CI output must be a new managed representative child directory");
+}
+
 function readCompareRecipes(source: string): CompareRecipes {
   const full = recipeBody(
     source,
@@ -44,6 +53,13 @@ function readCompareRecipes(source: string): CompareRecipes {
     throw new Error("Unsupported Draw.io full-loop recipe layout");
   }
   const fullLoop = source.slice(fullLoopStart, fullLoopEnd);
+  if (
+    !fullLoop.includes(
+      "bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/full_compare_inventory_test.ts",
+    )
+  ) {
+    throw new Error("Draw.io full-loop must check the fixture inventory before execution");
+  }
   const list = fullLoop.match(/printf '%s\\n' \\\n([\s\S]*?)\n\s*\| xargs/);
   if (list?.[1] === undefined) {
     throw new Error("Unsupported Draw.io full-domain list syntax");
@@ -87,22 +103,21 @@ function readCompareRecipes(source: string): CompareRecipes {
   if (ciCall?.[1] === undefined || ciCall[2] === undefined) {
     throw new Error("Unsupported Draw.io owner CI compare command");
   }
-  if (
-    !managed.includes('output={{quote("tmp/" + prefix + ".")}}') ||
-    !managed.includes("crypto.randomUUID()") ||
-    !ciOwner.includes('output={{quote(run_root + "/representative")}}')
-  ) {
-    throw new Error("Draw.io CI output must be a new managed representative child directory");
-  }
+  validateManagedOutput(managed, ciOwner);
   const prebuilt = recipeBody(
     source,
     "drawio-compare-prebuilt fixtures min_score='99'",
     "# Compare representative Draw.io",
   );
+  const compareScript = fs.readFileSync(
+    path.join(path.resolve("."), "scripts/drawio/compare_prebuilt.sh"),
+    "utf8",
+  );
   if (
-    !prebuilt.includes('candidate-svg-rasterize.ts --binary "{{DRAWIO_BIN}}"') ||
-    !prebuilt.includes("reference-compare.ts") ||
-    !prebuilt.includes('candidate-svg-rasterize.ts --assert-output "{{output}}"') ||
+    !prebuilt.includes("bash scripts/drawio/compare_prebuilt.sh") ||
+    !compareScript.includes('candidate-svg-rasterize.ts --binary "$drawio_bin"') ||
+    !compareScript.includes("reference-compare.ts") ||
+    !compareScript.includes('candidate-svg-rasterize.ts --assert-output "$output"') ||
     !fullLoop.includes('"$3/$output_slug"')
   ) {
     throw new Error(
