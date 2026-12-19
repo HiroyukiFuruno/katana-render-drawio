@@ -36,6 +36,7 @@ export class PipelineScheduler<T = unknown> {
   constructor(
     coordinator: FixturePipelineCoordinator,
     private readonly drivers: readonly SchedulerDriver<T>[],
+    private readonly onStopping: () => void = () => {},
   ) {
     if (drivers.length === 0) throw new Error("pipeline scheduler requires a driver");
     if (new Set(drivers.map((driver) => driver.stage)).size !== drivers.length) {
@@ -123,8 +124,12 @@ export class PipelineScheduler<T = unknown> {
 
   private fail(error: unknown): void {
     if (this.failure === undefined) this.failure = error === undefined ? new Error("scheduled task rejected without a reason") : error;
+    const firstStop = !this.stopping;
     this.stopping = true;
     this.abortActive(this.failureMessage());
+    if (firstStop) {
+      try { this.onStopping(); } catch (cleanupError) { this.cleanupFailures.push(cleanupError); }
+    }
     this.signalWake();
   }
 

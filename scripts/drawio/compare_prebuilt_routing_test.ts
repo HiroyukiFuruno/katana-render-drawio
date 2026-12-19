@@ -41,3 +41,22 @@ test("comparison recipe selects the pipeline by default and preserves baseline r
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("the full comparison defaults to one domain and preserves the configured value", () => {
+  const environment = { ...process.env };
+  delete environment.FIXTURE_JOBS;
+  delete environment.JOBS;
+  const defaults = Bun.spawnSync(["just", "--evaluate", "DRAWIO_FULL_FIXTURE_JOBS"], { env: environment });
+  expect(defaults.exitCode).toBe(0);
+  expect(defaults.stdout.toString().trim()).toBe("1");
+
+  environment.JOBS = "3";
+  const reference = Bun.spawnSync(["just", "--evaluate", "FIXTURE_JOBS"], { env: environment });
+  expect(reference.exitCode).toBe(0);
+  expect(reference.stdout.toString().trim()).toBe("3");
+
+  environment.FIXTURE_JOBS = "3";
+  const explicit = Bun.spawnSync(["just", "--evaluate", "DRAWIO_FULL_FIXTURE_JOBS"], { env: environment });
+  expect(explicit.exitCode).toBe(0);
+  expect(explicit.stdout.toString().trim()).toBe("3");
+});

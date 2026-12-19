@@ -3,6 +3,7 @@
 
 JOBS := env_var_or_default("JOBS", "2")
 FIXTURE_JOBS := env_var_or_default("FIXTURE_JOBS", JOBS)
+DRAWIO_FULL_FIXTURE_JOBS := env_var_or_default("FIXTURE_JOBS", "1")
 DRAWIO_RENDER_JOBS := env_var_or_default("DRAWIO_RENDER_JOBS", "auto")
 DRAWIO_BIN := env_var_or_default("DRAWIO_BIN", env_var_or_default("CARGO_TARGET_DIR", "target") + "/debug/drawio")
 DRAWIO_JS := env_var_or_default("DRAWIO_JS", "vendor/drawio/32.8.0/drawio.min.js")
@@ -152,7 +153,7 @@ drawio-compare-full-loop min_score output:
       "$root/official/templates/uml" \
       "$root/official/templates/venn" \
       "$root/official/templates/world" \
-      | xargs -P "{{FIXTURE_JOBS}}" -I {} bash -c 'slug=${1#tests/fixtures/drawio/}; output_slug=${slug//\//-}; log="$3/logs/drawio-compare-$output_slug.log"; if DRAWIO_ACTIVE_GROUPS="$4" just drawio-compare-prebuilt "$1" "$2" "$3/$output_slug" >"$log" 2>&1; then echo "drawio compare passed: $slug (log: $log)"; else echo "drawio compare failed: $slug" >&2; tail -n 80 "$log" >&2; exit 1; fi' _ {} {{quote(min_score)}} "$output" {{quote(FIXTURE_JOBS)}}
+      | xargs -P "{{DRAWIO_FULL_FIXTURE_JOBS}}" -I {} bash -c 'slug=${1#tests/fixtures/drawio/}; output_slug=${slug//\//-}; log="$3/logs/drawio-compare-$output_slug.log"; if DRAWIO_ACTIVE_GROUPS="$4" just drawio-compare-prebuilt "$1" "$2" "$3/$output_slug" >"$log" 2>&1; then echo "drawio compare passed: $slug (log: $log)"; else echo "drawio compare failed: $slug" >&2; tail -n 80 "$log" >&2; exit 1; fi' _ {} {{quote(min_score)}} "$output" {{quote(DRAWIO_FULL_FIXTURE_JOBS)}}
 
 [private]
 drawio-compare-full-owned min_score output:

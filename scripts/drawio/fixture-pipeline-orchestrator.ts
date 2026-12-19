@@ -131,7 +131,11 @@ export async function runFixturePipeline(options: FixturePipelineOrchestratorOpt
   const raster = new RasterFixtureDriver({ binary: options.binary, inputDir: candidateDir, outputDir: rasterDir, coordinator, owner });
   const scoreOptions = { pairs, outputDir: scoreDir, crop: options.crop, minScore: options.minScore, coordinator, owner, onFixtureComplete: (task: ScoreTask, result: import("./score_parallel").ParallelScoreResult) => { scoreResults.set(task.pair.slug, result); } };
   const score = new ScoreFixtureDriver(options.baselines === undefined ? scoreOptions : { ...scoreOptions, baselines: options.baselines });
-  const scheduler = new PipelineScheduler(coordinator, [candidate, official, raster, score]);
+  let cleanup: Promise<{ error?: unknown }> | undefined;
+  const beginCleanup = () => {
+    cleanup ??= owner.waitForAll().then(() => ({}), (error: unknown) => ({ error }));
+  };
+  const scheduler = new PipelineScheduler(coordinator, [candidate, official, raster, score], beginCleanup);
   const removeSignals = installSignalHandlers(owner, (signal) => {
     const reason = `fixture pipeline interrupted by ${signal}`;
     scheduler.cancel(reason);
@@ -149,8 +153,9 @@ export async function runFixturePipeline(options: FixturePipelineOrchestratorOpt
     return result;
   } catch (error) {
     owner.terminate("SIGTERM");
-    try { await owner.waitForAll(); }
-    catch (cleanupError) { throw new AggregateError([error, cleanupError], "fixture pipeline cleanup failed"); }
+    beginCleanup();
+    const cleanupResult = await cleanup!;
+    if ("error" in cleanupResult) throw new AggregateError([error, cleanupResult.error], "fixture pipeline cleanup failed");
     throw error;
   } finally {
     removeSignals();
