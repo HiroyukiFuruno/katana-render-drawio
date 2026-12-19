@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { getOptionValue, printHelpIfRequested } from "./cli-options";
+import { printHelpIfRequested } from "./cli-options";
 import type { FixtureRecord, Manifest } from "./official-reference-cache";
 import {
   buildManifest,
@@ -15,7 +15,7 @@ import {
   publishSlot,
   readManifest,
 } from "./official-reference-cache";
-import { expandHome } from "./official-renderer";
+import { parseMaterializeArguments } from "./official-materialize-options";
 import {
   createEventRegistry,
   createFixtureReadyCollector,
@@ -25,33 +25,10 @@ import {
 } from "./official-reference-materialize-events";
 import { runOfficialGenerator, type OfficialGeneratorControl } from "./official-reference-materialize-process";
 import { isOfficialFixtureCleanupFailure } from "./official-fixture-event-process";
+import { resourceFingerprint } from "./official-resource-fingerprint";
 import { publishGenerated, type CacheHit } from "./official-reference-materialize-publish";
 export type OfficialMaterializeResult = Readonly<{ code: number; published: boolean }>;
 
-function parseArguments(argv: string[]) {
-  const fixtures = path.resolve(getOptionValue(argv, "--fixtures", "tests/fixtures/drawio/basic"));
-  const output = path.resolve(getOptionValue(argv, "--output", path.join(fixtures, "official")));
-  if (!argv.includes("--output") || output === path.join(fixtures, "official")) {
-    throw new Error("--output must be an explicit non-official directory");
-  }
-  ensureFreshOutput(output);
-  const drawioJs = path.resolve(
-    expandHome(
-      getOptionValue(argv, "--drawio-js", process.env.DRAWIO_JS ?? "~/.local/katana/drawio.min.js"),
-    ),
-  );
-  const resources = path.resolve(
-    getOptionValue(argv, "--resources", "src/markdown/drawio_renderer/js_runtime/resources"),
-  );
-  const resourceManifest = path.resolve(
-    getOptionValue(
-      argv,
-      "--resource-manifest",
-      path.join(resources, "drawio-resource-manifest.json"),
-    ),
-  );
-  return { fixtures, output, drawioJs, resources, resourceManifest };
-}
 export function partitionCache(expected: Manifest, root: string) {
   const hits: CacheHit[] = [];
   const missing: FixtureRecord[] = [];
@@ -67,18 +44,20 @@ export function partitionCache(expected: Manifest, root: string) {
   return { hits, missing };
 }
 export async function materialize(
-  options: ReturnType<typeof parseArguments>,
+  options: ReturnType<typeof parseMaterializeArguments>,
   onReady?: FixtureReadyCallback,
   control?: OfficialGeneratorControl,
 ): Promise<OfficialMaterializeResult> {
   const expected = expectedManifest(options.fixtures, options.drawioJs);
-  const root = cacheRoot(options.fixtures);
+  const resources = resourceFingerprint(options.resources, options.resourceManifest);
+  const resourcesUnchanged = () => resources === resourceFingerprint(options.resources, options.resourceManifest);
+  const root = cacheRoot(options.fixtures, resources);
   const readiness = createFixtureReadyCollector(onReady, control?.signal);
   fs.mkdirSync(path.dirname(options.output), { recursive: true });
   let { hits, missing } = partitionCache(expected, root);
   if (
     missing.length === 0 &&
-    inputsUnchanged(expected, expectedManifest(options.fixtures, options.drawioJs))
+    inputsUnchanged(expected, expectedManifest(options.fixtures, options.drawioJs)) && resourcesUnchanged()
   ) {
     if (onReady === undefined) {
       const failedHits = hits.filter((hit) => !copyComplete(hit.slot, options.output, hit.manifest));
@@ -97,7 +76,7 @@ export async function materialize(
           await notifyCacheFixtureReady(readiness.callback, hit.fixture, stagedOutput);
         }
         await readiness.wait();
-        if (!inputsUnchanged(expected, expectedManifest(options.fixtures, options.drawioJs))) throw new Error("Draw.io JS or fixture input changed during official generation");
+        if (!inputsUnchanged(expected, expectedManifest(options.fixtures, options.drawioJs)) || !resourcesUnchanged()) throw new Error("Draw.io inputs changed during official generation");
         for (const hit of hits) {
           if (!copyComplete(hit.slot, options.output, hit.manifest))
             throw new Error("official cache changed during read");
@@ -150,8 +129,8 @@ export async function materialize(
     );
     if (generation.code !== 0) { await readiness.wait(); return { code: generation.code, published: false }; }
     const current = expectedManifest(options.fixtures, options.drawioJs);
-    if (!inputsUnchanged(expected, current))
-      throw new Error("Draw.io JS or fixture input changed during official generation");
+    if (!inputsUnchanged(expected, current) || !resourcesUnchanged())
+      throw new Error("Draw.io inputs changed during official generation");
     await readiness.wait();
     await generation.verify();
     await publishGenerated(root, expected, hits, missing, stagedOutput, options.output);
@@ -179,7 +158,7 @@ async function main(): Promise<void> {
   const usage =
     "Usage: bun run scripts/drawio/official-reference-materialize.ts --fixtures DIR --output DIR --drawio-js FILE --resources DIR --resource-manifest FILE";
   if (printHelpIfRequested(argv, usage)) return;
-  const result = await materialize(parseArguments(argv));
+  const result = await materialize(parseMaterializeArguments(argv));
   if (result.code !== 0) process.exitCode = result.code;
 }
 export {

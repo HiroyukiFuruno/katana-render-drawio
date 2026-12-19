@@ -14,6 +14,7 @@ import { FixturePipelineCoordinator, type FixtureRef } from "./fixture-pipeline-
 import { PipelineScheduler } from "./pipeline-scheduler";
 import { RasterFixtureDriver, ScoreFixtureDriver, type ScoreTask } from "./fixture-stage-drivers";
 import { writeFixtureScoreReport, type FixtureReportResult } from "./fixture-report-aggregator";
+import { resourceFingerprint } from "./official-resource-fingerprint";
 
 export type MaterializeOptions = Parameters<typeof materialize>[0];
 
@@ -97,7 +98,7 @@ function stageIdentity(stage: string): { dev: number; ino: number } {
 
 export async function runFixturePipeline(options: FixturePipelineOrchestratorOptions): Promise<FixturePipelineRunResult> {
   const started = Date.now();
-  const cache = cacheRoot(options.materialize.fixtures);
+  const cache = cacheRoot(options.materialize.fixtures, resourceFingerprint(options.materialize.resources, options.materialize.resourceManifest));
   validateManagedPaths(options, cache);
   if (fs.existsSync(options.stageRoot)) throw new Error(`pipeline stage output already exists: ${options.stageRoot}`);
   const manifest = expectedManifest(options.materialize.fixtures, options.materialize.drawioJs);

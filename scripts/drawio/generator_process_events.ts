@@ -42,11 +42,17 @@ export async function runOwnedProcessWithEvents(
     throw new Error("official fixture expectation registry must be absolute");
   }
   const owner = new ChildProcessOwner();
-  const abort = () => owner.terminate("SIGTERM");
+  let cleanup: Promise<{ error?: unknown }> | undefined;
+  const beginCleanup = () => {
+    cleanup ??= owner.waitForAll().then(() => ({}), (error: unknown) => ({ error }));
+  };
+  const abort = () => { owner.terminate("SIGTERM"); beginCleanup(); };
   options.signal?.addEventListener("abort", abort, { once: true });
   let interrupted: NodeJS.Signals | undefined;
   const removeSignalHandlers = installSignalHandlers(owner, (signal) => {
     interrupted = signal;
+    owner.terminate(signal);
+    beginCleanup();
   });
   let result = 1;
   let failure: unknown;
@@ -66,6 +72,7 @@ export async function runOwnedProcessWithEvents(
       detached: process.platform !== "win32",
     });
     owner.add(child);
+    if (options.signal?.aborted) abort();
     try {
       await consumeOfficialFixtureEvents(
         child,
@@ -82,6 +89,12 @@ export async function runOwnedProcessWithEvents(
   } finally {
     options.signal?.removeEventListener("abort", abort);
     removeSignalHandlers();
+  }
+  if (cleanup !== undefined) {
+    const result = await cleanup;
+    if ("error" in result) {
+      throw new AggregateError(failure === undefined ? [result.error] : [failure, result.error], "official generator cleanup failed");
+    }
   }
   if (failure !== undefined) {
     const signalCode = interruptedCode(interrupted);

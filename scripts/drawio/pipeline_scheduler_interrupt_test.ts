@@ -5,7 +5,7 @@ import { PipelineBudget } from "./fixture-pipeline-budget";
 import { FixturePipelineCoordinator } from "./fixture-pipeline-coordinator";
 import { PipelineScheduler, type SchedulerDriver } from "./pipeline-scheduler";
 
-// Windows uses taskkill, not POSIX process groups or catchable SIGTERM.
+// WindowsはPOSIXのプロセスグループやSIGTERMではなくtaskkillで終了する。
 test.skipIf(process.platform === "win32")("cancellation reaps a child that ignores TERM before the scheduler settles", async () => {
   const owner = new ChildProcessOwner();
   const costs = Object.fromEntries(

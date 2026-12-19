@@ -10,6 +10,7 @@ import { OfficialFixtureEventWriter } from "./official-fixture-event-writer";
 import { OfficialPoolDriver, type OfficialPoolDriverOptions } from "./official-pool-driver";
 import { OfficialWorkerBudget } from "./official-worker-budget";
 import { PipelineScheduler } from "./pipeline-scheduler";
+import { resourceFingerprint } from "./official-resource-fingerprint";
 const costs: StageCosts = {
   candidate: { cpu: 1, memoryBytes: 1 }, official: { cpu: 1, memoryBytes: 10 },
   raster: { cpu: 1, memoryBytes: 1 }, score: { cpu: 1, memoryBytes: 1 },
@@ -23,7 +24,7 @@ function setup(count: number) {
   const drawioJs = path.join(root, "drawio.js");
   fs.writeFileSync(drawioJs, "drawio");
   const materialize = { fixtures, output: path.join(root, "output"), drawioJs, resources: root, resourceManifest: path.join(root, "resources.json") };
-  fs.writeFileSync(materialize.resourceManifest, "{}");
+  fs.writeFileSync(materialize.resourceManifest, '{"resources":[]}');
   const expected = expectedManifest(fixtures, drawioJs);
   return { root, fixtures, materialize, expected };
 }
@@ -33,7 +34,7 @@ function seedHit(state: ReturnType<typeof setup>, index: number): void {
   fs.mkdirSync(source);
   fs.writeFileSync(path.join(source, `${path.basename(fixture.input, ".drawio")}.svg`), "svg");
   fs.writeFileSync(path.join(source, `${path.basename(fixture.input, ".drawio")}.png`), "png");
-  const root = cacheRoot(state.fixtures);
+  const root = cacheRoot(state.fixtures, resourceFingerprint(state.materialize.resources, state.materialize.resourceManifest));
   const slot = cacheSlot(root, fixture);
   const manifest = buildManifest({ ...state.expected, fixtures: [fixture] }, source);
   expect(publishSlot(root, slot, source, manifest, state.root)).toBe(true);
@@ -42,12 +43,12 @@ function runnerFor(state: ReturnType<typeof setup>, fail = false, observed?: { w
   return async (options, onReady, control) => {
     observed && (observed.workerCount = control.workerCount);
     const expected = expectedManifest(options.fixtures, options.drawioJs);
-    const hits = new Set(partitionHitInputs(expected, options.fixtures));
+    const hits = new Set(partitionHitInputs(expected, options.fixtures, resourceFingerprint(options.resources, options.resourceManifest)));
     const generated = expected.fixtures.filter((fixture) => !hits.has(fixture.input));
     const leases = [] as Promise<void>[];
     for (const fixture of expected.fixtures) {
       if (hits.has(fixture.input)) {
-        const lease = await onReady(fixture, "cache", cacheSlot(cacheRoot(options.fixtures), fixture));
+        const lease = await onReady(fixture, "cache", cacheSlot(cacheRoot(options.fixtures, resourceFingerprint(options.resources, options.resourceManifest)), fixture));
         if (lease) leases.push(lease.done);
       }
     }
@@ -75,8 +76,8 @@ function runnerFor(state: ReturnType<typeof setup>, fail = false, observed?: { w
     await Promise.all(leases);
   };
 }
-function partitionHitInputs(expected: ReturnType<typeof expectedManifest>, fixtures: string): string[] {
-  const root = cacheRoot(fixtures);
+function partitionHitInputs(expected: ReturnType<typeof expectedManifest>, fixtures: string, resourceId: string): string[] {
+  const root = cacheRoot(fixtures, resourceId);
   return expected.fixtures.filter((fixture) => fs.existsSync(path.join(cacheSlot(root, fixture), ".official-reference-manifest.json"))).map((fixture) => fixture.input);
 }
 function driver(state: ReturnType<typeof setup>, runner: Runner, workerTarget?: number, downstream = { cpu: 0, memoryBytes: 0 }, capacity = { cpu: 4, memoryBytes: 40 }) {

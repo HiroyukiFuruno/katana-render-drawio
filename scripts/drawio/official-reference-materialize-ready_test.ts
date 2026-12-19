@@ -11,6 +11,13 @@ import {
   expectedManifest,
 } from "./official-reference-materialize";
 import { cacheRoot } from "./official-reference-cache";
+import { resourceFingerprint } from "./official-resource-fingerprint";
+
+function testCacheRoot(fixtures: string, root: string): string {
+  const manifest = path.join(root, "resources.json");
+  fs.writeFileSync(manifest, JSON.stringify({ resources: [] }));
+  return cacheRoot(fixtures, resourceFingerprint(root, manifest));
+}
 
 test("all cache hits notify from a verified stage before final output", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "drawio-materialize-ready-"));
@@ -28,7 +35,7 @@ test("all cache hits notify from a verified stage before final output", async ()
     fs.writeFileSync(path.join(source, "a.png"), "png");
     process.env.DRAWIO_REFERENCE_CACHE_ROOT = path.join(root, "cache");
     const expected = expectedManifest(fixtures, drawioJs);
-    const rootCache = cacheRoot(fixtures);
+    const rootCache = testCacheRoot(fixtures, root);
     const manifest = buildManifest(expected, source);
     expect(publishSlot(rootCache, cacheSlot(rootCache, expected.fixtures[0]!), source, manifest, root)).toBe(true);
     const ready: Array<{ source: string; stageExists: boolean; svg: string }> = [];
@@ -68,7 +75,7 @@ test("a verified-stage callback failure removes the stage", async () => {
     fs.writeFileSync(path.join(source, "a.png"), "png");
     process.env.DRAWIO_REFERENCE_CACHE_ROOT = path.join(root, "cache");
     const expected = expectedManifest(fixtures, drawioJs);
-    const rootCache = cacheRoot(fixtures);
+    const rootCache = testCacheRoot(fixtures, root);
     expect(publishSlot(rootCache, cacheSlot(rootCache, expected.fixtures[0]!), source, buildManifest(expected, source), root)).toBe(true);
     await expect(materialize({ fixtures, output: path.join(root, "output"), drawioJs, resources: root, resourceManifest: path.join(root, "resources.json") }, () => { throw new Error("consumer failure"); })).rejects.toThrow("consumer failure");
     expect(fs.readdirSync(root).filter((name) => name.startsWith(".drawio-official-")).length).toBe(0);
@@ -95,7 +102,7 @@ test("materialize retains stage until a real consumer process releases it", asyn
     fs.writeFileSync(path.join(source, "a.png"), "png");
     process.env.DRAWIO_REFERENCE_CACHE_ROOT = path.join(root, "cache");
     const expected = expectedManifest(fixtures, drawioJs);
-    const rootCache = cacheRoot(fixtures);
+    const rootCache = testCacheRoot(fixtures, root);
     expect(publishSlot(rootCache, cacheSlot(rootCache, expected.fixtures[0]!), source, buildManifest(expected, source), root)).toBe(true);
     await materialize(
       { fixtures, output: path.join(root, "output"), drawioJs, resources: root, resourceManifest: path.join(root, "resources.json") },
@@ -128,7 +135,7 @@ test("an unresolved consumer lease retains the stage and its failure", async () 
     fs.writeFileSync(path.join(source, "a.png"), "png");
     process.env.DRAWIO_REFERENCE_CACHE_ROOT = path.join(root, "cache");
     const expected = expectedManifest(fixtures, drawioJs);
-    const rootCache = cacheRoot(fixtures);
+    const rootCache = testCacheRoot(fixtures, root);
     expect(publishSlot(rootCache, cacheSlot(rootCache, expected.fixtures[0]!), source, buildManifest(expected, source), root)).toBe(true);
     await expect(materialize({ fixtures, output: path.join(root, "output"), drawioJs, resources: root, resourceManifest: path.join(root, "resources.json") }, () => ({ done: Promise.reject(new Error("consumer cleanup failed")) }))).rejects.toThrow("consumer cleanup failed");
     expect(fs.readdirSync(root).some((name) => name.startsWith(".drawio-official-"))).toBe(true);
@@ -145,7 +152,7 @@ test("abort rejects an unresolved lease while retaining its stage", async () => 
     const fixtures = path.join(root, "fixtures"), source = path.join(root, "source"), drawioJs = path.join(root, "drawio.js");
     fs.mkdirSync(fixtures); fs.mkdirSync(source); fs.writeFileSync(path.join(fixtures, "a.drawio"), "input"); fs.writeFileSync(drawioJs, "drawio");
     fs.writeFileSync(path.join(source, "a.svg"), "svg"); fs.writeFileSync(path.join(source, "a.png"), "png");
-    process.env.DRAWIO_REFERENCE_CACHE_ROOT = path.join(root, "cache"); const expected = expectedManifest(fixtures, drawioJs); const rootCache = cacheRoot(fixtures);
+    process.env.DRAWIO_REFERENCE_CACHE_ROOT = path.join(root, "cache"); const expected = expectedManifest(fixtures, drawioJs); const rootCache = testCacheRoot(fixtures, root);
     expect(publishSlot(rootCache, cacheSlot(rootCache, expected.fixtures[0]!), source, buildManifest(expected, source), root)).toBe(true);
     let release!: () => void; let started!: () => void; const began = new Promise<void>((resolve) => { started = resolve; }); const controller = new AbortController();
     const run = materialize({ fixtures, output: path.join(root, "output"), drawioJs, resources: root, resourceManifest: path.join(root, "resources.json") }, () => { started(); return { done: new Promise<void>((resolve) => { release = resolve; }) }; }, { signal: controller.signal });

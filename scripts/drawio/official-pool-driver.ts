@@ -8,6 +8,7 @@ import {
   partitionCache,
 } from "./official-reference-materialize";
 import { cacheRoot } from "./official-reference-cache";
+import { resourceFingerprint } from "./official-resource-fingerprint";
 import type {
   FixtureReadyCallback,
   FixtureReadyLease,
@@ -62,7 +63,9 @@ export class OfficialPoolDriver implements SchedulerDriver<OfficialPoolTask> {
     const expected = expectedManifest(this.options.materialize.fixtures, this.options.materialize.drawioJs);
     const refs = expected.fixtures.map((fixture) => ({ slug: path.basename(fixture.input, ".drawio"), inputSha256: fixture.inputSha256 }));
     if (!this.options.coordinator.matchesFixtures(refs)) throw new Error("official manifest does not match pipeline fixtures");
-    const { missing } = partitionCache(expected, cacheRoot(this.options.materialize.fixtures));
+    const materializeOptions = this.options.materialize;
+    const resourceId = resourceFingerprint(materializeOptions.resources, materializeOptions.resourceManifest);
+    const { missing } = partitionCache(expected, cacheRoot(materializeOptions.fixtures, resourceId));
     const hostLimit = missing.length === 0 ? 0 : this.options.hostWorkerLimit?.(missing.length) ?? resolveOfficialParallelism("auto", missing.length, systemOfficialParallelismInputs(missing.length));
     const count = missing.length === 0 ? 0 : Math.min(this.options.workerTarget ?? missing.length, hostLimit, missing.length);
     if (count < 0 || !Number.isSafeInteger(count)) throw new Error("official worker target is invalid");

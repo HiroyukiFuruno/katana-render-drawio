@@ -21,7 +21,7 @@ function setup(count = 2) {
   for (let i = 0; i < count; i += 1) fs.writeFileSync(path.join(fixtures, `${String.fromCharCode(97 + i)}.drawio`), `${i}`);
   const drawioJs = path.join(root, "drawio.js"); fs.writeFileSync(drawioJs, "drawio");
   const materialize = { fixtures, output: path.join(root, "output"), drawioJs, resources: root, resourceManifest: path.join(root, "resources.json") };
-  fs.writeFileSync(materialize.resourceManifest, "{}");
+  fs.writeFileSync(materialize.resourceManifest, '{"resources":[]}');
   return { root, materialize, expected: expectedManifest(fixtures, drawioJs) };
 }
 
