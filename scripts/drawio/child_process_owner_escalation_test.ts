@@ -26,3 +26,20 @@ test.skipIf(process.platform === "win32")("terminate escalates even before a cal
     await closed;
   }
 }, 12_000);
+
+test.skipIf(process.platform === "win32")("delayed escalation ignores a group whose original identity was never verified", async () => {
+  const owner = new ChildProcessOwner();
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" });
+  const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
+  try {
+    const internal = owner as unknown as { groups: Map<number, { pgid: number }>; send: (signal: NodeJS.Signals, verified: boolean) => void };
+    internal.groups.set(child.pid!, { pgid: child.pid! });
+    internal.send("SIGKILL", true);
+    expect(child.exitCode).toBeNull();
+    expect(child.signalCode).toBeNull();
+    process.kill(child.pid!, 0);
+  } finally {
+    try { process.kill(-child.pid!, "SIGKILL"); } catch {}
+    await closed;
+  }
+});

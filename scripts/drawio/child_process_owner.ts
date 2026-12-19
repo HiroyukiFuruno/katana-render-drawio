@@ -26,7 +26,7 @@ export class ChildProcessOwner {
     if (this.terminationStartedAt === undefined) {
       this.terminationStartedAt = Date.now();
       this.escalationTimer = setTimeout(() => {
-        try { this.send("SIGKILL"); }
+        try { this.send("SIGKILL", true); }
         catch (error) { this.escalationError = error ?? new Error("process escalation failed"); }
       }, TERMINATION_GRACE_MS);
       this.escalationTimer.unref();
@@ -34,17 +34,17 @@ export class ChildProcessOwner {
     this.captureDescendants();
     this.send(signal);
   }
-  private send(signal: NodeJS.Signals): void {
+  private send(signal: NodeJS.Signals, requireVerified = false): void {
     if (process.platform !== "win32") {
       const table = this.processTable();
-      for (const child of this.active) this.sendToProcess(child.pid, signal, child, table);
+      for (const child of this.active) if (!requireVerified || (child.pid !== undefined && this.groups.get(child.pid)?.started !== undefined)) this.sendToProcess(child.pid, signal, child, table);
       if (table === undefined) return;
       for (const [pid, identity] of this.groups) {
         const row = table.get(pid);
-        if (row !== undefined && (identity.started === undefined || sameProcess(row, identity.started, identity.pgid))) {
+        if (row !== undefined && (!requireVerified || identity.started !== undefined) && (identity.started === undefined || sameProcess(row, identity.started, identity.pgid))) {
           identity.started = row.started; identity.pgid = row.pgid;
           this.sendToGroup(pid, signal, identity, table);
-        } else if (row === undefined && identity.pgid !== undefined) {
+        } else if (row === undefined && identity.pgid !== undefined && (!requireVerified || identity.started !== undefined)) {
           for (const member of groupMembers(table, identity.pgid)) this.descendants.set(member.pid, member.started);
         }
       }
@@ -111,7 +111,7 @@ export class ChildProcessOwner {
       const startedAt = this.terminationStartedAt;
       if (startedAt !== undefined) {
         const elapsed = Date.now() - startedAt;
-        if (elapsed >= TERMINATION_GRACE_MS) this.send("SIGKILL");
+        if (elapsed >= TERMINATION_GRACE_MS) this.send("SIGKILL", true);
         if (elapsed >= CLEANUP_DEADLINE_MS) {
           throw new Error("owned process group did not close before cleanup deadline");
         }
