@@ -26,13 +26,13 @@ async function score(root: string) {
 test("matches the existing report contract with real ImageMagick outputs", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "drawio-report-"));
   try {
-    const oldDir = path.join(root, "old"), stage = await score(root), oldOps = new MagickOps(oldDir, null, "dark");
+    const oldDir = path.join(root, "old"), oldOps = new MagickOps(oldDir, null, "dark");
     oldOps.prepare();
     const oldResults = await scoreDrawioPairs({ pairs: pairs(), outputDir: oldDir, crop: null, minScore: 99, workers: 1 });
     const oldContact = oldOps.renderContactSheet(oldResults.map((result) => result.normalized.pairImagePath));
     new ReferenceCompareReport(oldDir, ReferenceCompareReportLabels.drawio()).write(pairs(), oldResults.map((result) => result.score), oldContact);
     const report = path.join(root, "report");
-    const actual = writeFixtureScoreReport({ pairs: pairs(), results: stage.results, stageOutputDir: stage.output, reportOutputDir: report, crop: null });
+    const actual = writeFixtureScoreReport({ pairs: pairs(), results: oldResults, stageOutputDir: oldDir, reportOutputDir: report, crop: null });
     expect(fs.readFileSync(path.join(report, "scores.json"), "utf8")).toBe(fs.readFileSync(path.join(oldDir, "scores.json"), "utf8"));
     expect(fs.readFileSync(path.join(report, "README.md"), "utf8")).toBe(fs.readFileSync(path.join(oldDir, "README.md"), "utf8"));
     expect(actual.minimumScore).toBe(Math.min(...oldResults.map((result) => result.score.score)));
