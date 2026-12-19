@@ -11,6 +11,8 @@ export class ChildProcessOwner {
   private readonly descendants = new Map<number, string>();
   private terminationStartedAt: number | undefined;
   private trackingUnverified = false;
+  private escalationError: unknown;
+  private escalationTimer: ReturnType<typeof setTimeout> | undefined;
   constructor(private readonly processTableCommand = "ps") {}
   add(child: ChildProcess): void {
     this.active.add(child);
@@ -21,7 +23,14 @@ export class ChildProcessOwner {
     });
   }
   terminate(signal: NodeJS.Signals): void {
-    this.terminationStartedAt ??= Date.now();
+    if (this.terminationStartedAt === undefined) {
+      this.terminationStartedAt = Date.now();
+      this.escalationTimer = setTimeout(() => {
+        try { this.send("SIGKILL"); }
+        catch (error) { this.escalationError = error ?? new Error("process escalation failed"); }
+      }, TERMINATION_GRACE_MS);
+      this.escalationTimer.unref();
+    }
     this.captureDescendants();
     this.send(signal);
   }
@@ -98,6 +107,7 @@ export class ChildProcessOwner {
   }
   async waitForAll(): Promise<void> {
     while (this.active.size > 0 || this.liveGroups() || this.liveDescendants()) {
+      if (this.escalationError !== undefined) throw this.escalationError;
       const startedAt = this.terminationStartedAt;
       if (startedAt !== undefined) {
         const elapsed = Date.now() - startedAt;
@@ -108,6 +118,8 @@ export class ChildProcessOwner {
       }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
+    if (this.escalationError !== undefined) throw this.escalationError;
+    if (this.escalationTimer !== undefined) clearTimeout(this.escalationTimer);
   }
   private liveGroups(): boolean {
     if (process.platform === "win32") return false;
