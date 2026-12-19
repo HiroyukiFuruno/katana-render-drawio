@@ -4,16 +4,24 @@ import os from "node:os";
 import path from "node:path";
 
 const repositoryRoot = path.resolve(".");
+// PID取得10秒・本体の終了待機10秒・終了確認2秒を標準の5秒で打ち切らない。
+const cleanupTestTimeoutMs = 25_000;
 
 function executable(file: string, source: string): void {
   fs.writeFileSync(file, `#!/bin/sh\nset -eu\n${source}\n`, { mode: 0o755 });
 }
 
-async function waitForFile(file: string): Promise<void> {
+async function waitForPid(file: string): Promise<number> {
   const deadline = Date.now() + 10_000;
-  while (!fs.existsSync(file) && Date.now() < deadline) {
+  while (Date.now() < deadline) {
+    if (fs.existsSync(file)) {
+      const contents = fs.readFileSync(file, "utf8");
+      const pid = Number(contents);
+      if (/^\d+\n$/.test(contents) && Number.isSafeInteger(pid) && pid > 0) return pid;
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
+  throw new Error(`PID was not written to ${file}`);
 }
 
 async function waitForGone(pid: number): Promise<void> {
@@ -27,6 +35,22 @@ async function waitForGone(pid: number): Promise<void> {
   }
   throw new Error(`process ${pid} is still alive`);
 }
+
+test("waits for a complete positive PID instead of reading an empty or partial file", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "drawio-pid-unit-"));
+  const pidFile = path.join(root, "child.pid");
+  try {
+    fs.writeFileSync(pidFile, "");
+    const pending = waitForPid(pidFile);
+    await Bun.sleep(20);
+    fs.writeFileSync(pidFile, "12");
+    await Bun.sleep(20);
+    fs.writeFileSync(pidFile, "123\n");
+    expect(await pending).toBe(123);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("an external TERM waits for both managed children before returning", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "drawio-signal-unit-"));
@@ -89,17 +113,15 @@ test("an external TERM waits for both managed children before returning", async 
       stdout: "ignore",
       stderr: "ignore",
     });
-    await waitForFile(grandchildPid);
-    expect(fs.existsSync(grandchildPid)).toBe(true);
+    const pid = await waitForPid(grandchildPid);
     child.kill("SIGTERM");
     expect(await child.exited).toBe(143);
     expect(fs.existsSync(path.join(root, "output/timing/03-rasterize.json"))).toBe(false);
-    const pid = Number(fs.readFileSync(grandchildPid, "utf8"));
     await waitForGone(pid);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
-});
+}, cleanupTestTimeoutMs);
 
 test("a signal during rasterization also reaps an ignoring grandchild", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "drawio-late-signal-unit-"));
@@ -142,8 +164,7 @@ test("a signal during rasterization also reaps an ignoring grandchild", async ()
       stdout: "ignore",
       stderr: "ignore",
     });
-    await waitForFile(grandchildPid);
-    const pid = Number(fs.readFileSync(grandchildPid, "utf8"));
+    const pid = await waitForPid(grandchildPid);
     child.kill("SIGTERM");
     expect(await child.exited).toBe(143);
     expect(fs.existsSync(path.join(root, "output/timing/04-score.json"))).toBe(false);
@@ -151,4 +172,4 @@ test("a signal during rasterization also reaps an ignoring grandchild", async ()
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
-});
+}, cleanupTestTimeoutMs);

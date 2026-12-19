@@ -12,6 +12,12 @@ DRAWIO_RESOURCE_MANIFEST := DRAWIO_RESOURCE_DIR + "/drawio-resource-manifest.jso
 DRAWIO_OUTPUT_BASE := env_var_or_default("DRAWIO_OUTPUT_BASE", "tmp")
 RUNTIME_UPDATE_LOG_DIR := env_var_or_default("RUNTIME_UPDATE_LOG_DIR", "tmp/runtime-update-logs")
 
+source-lines base:
+    python3 -B node_modules/katana-render-validation/scripts/source-quality/file_length.py --root . --mode changed --base '{{base}}'
+
+source-lines-test:
+    python3 -B node_modules/katana-render-validation/scripts/source-quality/file_length_test.py
+
 drawio-build:
     cargo build --locked --bin drawio
 
