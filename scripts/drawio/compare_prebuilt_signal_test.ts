@@ -9,11 +9,17 @@ function executable(file: string, source: string): void {
   fs.writeFileSync(file, `#!/bin/sh\nset -eu\n${source}\n`, { mode: 0o755 });
 }
 
-async function waitForFile(file: string): Promise<void> {
+async function waitForPid(file: string): Promise<number> {
   const deadline = Date.now() + 10_000;
-  while (!fs.existsSync(file) && Date.now() < deadline) {
+  while (Date.now() < deadline) {
+    if (fs.existsSync(file)) {
+      const contents = fs.readFileSync(file, "utf8");
+      const pid = Number(contents);
+      if (/^\d+\n$/.test(contents) && Number.isSafeInteger(pid) && pid > 0) return pid;
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
+  throw new Error(`PID was not written to ${file}`);
 }
 
 async function waitForGone(pid: number): Promise<void> {
@@ -89,12 +95,10 @@ test("an external TERM waits for both managed children before returning", async 
       stdout: "ignore",
       stderr: "ignore",
     });
-    await waitForFile(grandchildPid);
-    expect(fs.existsSync(grandchildPid)).toBe(true);
+    const pid = await waitForPid(grandchildPid);
     child.kill("SIGTERM");
     expect(await child.exited).toBe(143);
     expect(fs.existsSync(path.join(root, "output/timing/03-rasterize.json"))).toBe(false);
-    const pid = Number(fs.readFileSync(grandchildPid, "utf8"));
     await waitForGone(pid);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -142,8 +146,7 @@ test("a signal during rasterization also reaps an ignoring grandchild", async ()
       stdout: "ignore",
       stderr: "ignore",
     });
-    await waitForFile(grandchildPid);
-    const pid = Number(fs.readFileSync(grandchildPid, "utf8"));
+    const pid = await waitForPid(grandchildPid);
     child.kill("SIGTERM");
     expect(await child.exited).toBe(143);
     expect(fs.existsSync(path.join(root, "output/timing/04-score.json"))).toBe(false);
