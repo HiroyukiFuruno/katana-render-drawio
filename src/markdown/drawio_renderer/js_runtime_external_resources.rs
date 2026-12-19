@@ -26,6 +26,28 @@ trait IconTransport: Sync {
     fn fetch(&self, url: &Url, deadline: Instant) -> Result<Vec<u8>, String>;
 }
 
+struct BundledIconTransport<'a, T> {
+    resources: &'a [DrawioResource],
+    remote: T,
+}
+
+impl<T: IconTransport> IconTransport for BundledIconTransport<'_, T> {
+    fn fetch(&self, url: &Url, deadline: Instant) -> Result<Vec<u8>, String> {
+        let path = resource_path(url);
+        let bundled = self.resources.iter().find(|resource| {
+            resource.path == path
+                && resource.mime_type == "image/png"
+                && matches!(resource.encoding, DrawioResourceEncoding::Base64)
+        });
+        if let Some(resource) = bundled {
+            return base64::engine::general_purpose::STANDARD
+                .decode(&resource.content)
+                .map_err(|error| format!("Bundled Draw.io icon could not be decoded: {error}"));
+        }
+        self.remote.fetch(url, deadline)
+    }
+}
+
 struct UreqIconTransport {
     agent: Agent,
 }
@@ -91,12 +113,18 @@ impl UreqIconTransport {
     }
 }
 
-pub(super) fn load(source: &str) -> Result<Vec<DrawioResource>, String> {
+pub(super) fn load(
+    source: &str,
+    resources: &[DrawioResource],
+) -> Result<Vec<DrawioResource>, String> {
     let urls = icon_urls(source)?;
     if urls.is_empty() {
         return Ok(Vec::new());
     }
-    let transport = UreqIconTransport::default();
+    let transport = BundledIconTransport {
+        resources,
+        remote: UreqIconTransport::default(),
+    };
     load_urls(
         urls,
         &transport,

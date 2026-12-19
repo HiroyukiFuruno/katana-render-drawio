@@ -54,15 +54,20 @@ export class OfficialDrawioResourceResolver {
     if (attributeName === "src" && !LEGACY_LOGO_URL.test(value)) {
       return match;
     }
-    const logicalPath = this.logicalPath(value);
-    const resource = this.resources.get(logicalPath);
-    if (resource !== undefined) {
-      return `${attributeName}="${this.dataUri(resource.filePath)}"`;
-    }
     const iconPath = this.officialIconPath(value);
-    return iconPath === undefined
+    if (iconPath !== undefined) {
+      const prefix = "https://icons.diagrams.net/iconfinder/";
+      const resource = value === iconPath && value.startsWith(prefix)
+        ? this.resources.get(value.slice(prefix.length))
+        : undefined;
+      return resource === undefined
+        ? `${attributeName}="${await this.remoteDataUri(iconPath)}"`
+        : `${attributeName}="${this.dataUri(resource.filePath)}"`;
+    }
+    const resource = this.resources.get(this.logicalPath(value));
+    return resource === undefined
       ? match
-      : `${attributeName}="${await this.remoteDataUri(iconPath)}"`;
+      : `${attributeName}="${this.dataUri(resource.filePath)}"`;
   }
 
   private logicalPath(value: string): string {

@@ -51,17 +51,41 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: '1.100.1'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: '1.4.5'
       - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
           tool: just
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.3'
       - run: bun install --frozen-lockfile
-      - run: bun run scripts/runtime-bundles/bundle-runtime.ts --check
+      - name: Check changed source lengths
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          base="${PR_BASE:-$PUSH_BASE}"
+          # 既存違反は #166 で管理し、このreleaseで変更する実装を検査する。
+          legacy_baseline=dd8dbc4eaf9a46902a440c8d063f7b94a80deba9
+          if [ -n "$base" ] && [ "$base" != 0000000000000000000000000000000000000000 ] && git merge-base --is-ancestor "$legacy_baseline" HEAD && ! git merge-base --is-ancestor "$legacy_baseline" "$base"; then
+            base="$legacy_baseline"
+          fi
+          if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ]; then
+            python3 -B node_modules/katana-render-validation/scripts/source-quality/file_length.py --root . --mode full
+          else
+            python3 -B node_modules/katana-render-validation/scripts/source-quality/file_length.py --root . --mode changed --base "$base"
+          fi
+      - name: Regenerate and verify bundle bytes and classic generation provenance
+        run: bun run scripts/runtime-bundles/bundle-runtime.ts --check --classic-generation-evidence
       - run: bun run --bun playwright install chromium
       - run: brew install imagemagick
       - run: magick -version
@@ -70,6 +94,7 @@ jobs:
           defaults write NSGlobalDomain AppleLanguages -array ja-JP en-US
           defaults write NSGlobalDomain AppleLocale -string ja_JP
           test "$(defaults read NSGlobalDomain AppleLocale)" = ja_JP
+      - run: just drawio-build
       - run: bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/
       - run: just drawio-compare-ci
       - run: just drawio-compare-full
@@ -80,4 +105,6 @@ jobs:
           name: drawio-scoring-macos-arm64
           path: |
             tmp/krr-drawio-*/**/comparison/scores.json
+            tmp/krr-drawio-*/**/timing/*.json
+            tmp/krr-drawio-*/**/timing/*.sha256
             tmp/krr-drawio-full.*/logs/*.log

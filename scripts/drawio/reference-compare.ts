@@ -1,18 +1,22 @@
 import fs from "node:fs";
 import path from "node:path";
-import { type CliParsedOptions, CropRect } from "katana-render-validation/reference-score/reference_compare_options";
 import {
-  prepareReferenceImageOps,
-  renderAndScoreReferencePairs,
-} from "katana-render-validation/reference-score/reference_image_ops";
-import { ReferenceCompareReport, ReferenceCompareReportLabels } from "katana-render-validation/reference-score/reference_report";
+  type CliParsedOptions,
+  CropRect,
+} from "katana-render-validation/reference-score/reference_compare_options";
+import { prepareReferenceImageOps } from "katana-render-validation/reference-score/reference_image_ops";
+import {
+  ReferenceCompareReport,
+  ReferenceCompareReportLabels,
+} from "katana-render-validation/reference-score/reference_report";
+import { resolveParallelism, systemParallelismInputs } from "./parallel_budget";
 import { DrawioReferencePairRepository } from "./reference-pairs";
 import {
   type DrawioReferenceScoreBaseline,
   type DrawioReferenceScoreRow,
-  DrawioReferenceScorer,
   DrawioReferenceScores,
 } from "./reference-score";
+import { scoreDrawioPairs } from "./score_parallel";
 
 const CliOptions = {
   parse(argv: string[]): CliParsedOptions {
@@ -52,18 +56,30 @@ const CliOptions = {
 class ReferenceCompare {
   constructor(private options: CliParsedOptions) {}
 
-  run() {
+  async run() {
     const pairs = new DrawioReferencePairRepository(this.options).list();
     const magick = prepareReferenceImageOps(this.options);
 
-    const { normalized, scores } = renderAndScoreReferencePairs(
-      pairs,
-      magick,
-      () =>
-        this.options.baselineScoresPath ? this.loadBaselines(this.options.baselineScoresPath) : [],
-      (normalized, baselines) =>
-        new DrawioReferenceScorer(magick, this.options.minScore, baselines).score(normalized),
+    const requested = process.env.DRAWIO_SCORE_JOBS ?? "auto";
+    const workers = resolveParallelism(
+      requested,
+      pairs.length,
+      systemParallelismInputs(pairs.length),
     );
+    const mode = requested === "auto" ? "auto" : "explicit";
+    console.error(`Draw.io score: pairs=${pairs.length} parallel=${workers} mode=${mode}`);
+    const results = await scoreDrawioPairs({
+      pairs,
+      outputDir: this.options.outputDir,
+      crop: this.options.katanaCrop,
+      minScore: this.options.minScore,
+      baselines: this.options.baselineScoresPath
+        ? this.loadBaselines(this.options.baselineScoresPath)
+        : [],
+      workers,
+    });
+    const normalized = results.map((result) => result.normalized);
+    const scores = results.map((result) => result.score);
     const contactSheet = magick.renderContactSheet(normalized.map((it) => it.pairImagePath));
 
     new ReferenceCompareReport(this.options.outputDir, ReferenceCompareReportLabels.drawio()).write(
@@ -114,4 +130,4 @@ class ReferenceCompare {
   }
 }
 
-new ReferenceCompare(CliOptions.parse(process.argv.slice(2))).run();
+await new ReferenceCompare(CliOptions.parse(process.argv.slice(2))).run();

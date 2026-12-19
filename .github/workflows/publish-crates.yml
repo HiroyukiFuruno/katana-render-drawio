@@ -34,11 +34,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.13'
+          python-version-file: .python-version
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: '1.100.1'
-      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@84b4d253f0a018c30e3da9acb47cd9f6af85b89c
+      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@43869dc7503b3212cf2e4fb6a0dc77688b51cec3
         with:
           mode: ${{ inputs.publish && 'publish' || 'check' }}
           package: ${{ inputs.package || 'katana-render-drawio-assets' }}

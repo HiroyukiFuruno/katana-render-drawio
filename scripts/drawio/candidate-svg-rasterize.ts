@@ -1,11 +1,9 @@
-import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import {
-  assertFreshDrawioOutput,
-  assertMatchingDrawioSlugs,
-  DRAWIO_COMPARISON_FRAME,
-} from "./svg-capture";
+import { frameNativePngs } from "./frame_parallel";
+import { resolveParallelism, systemParallelismInputs } from "./parallel_budget";
+import { rasterizeDrawioSvgs, rasterJobsFromSlugs } from "./raster_parallel";
+import { assertFreshDrawioOutput, assertMatchingDrawioSlugs } from "./svg-capture";
 
 interface Options {
   binary: string;
@@ -39,7 +37,7 @@ const Options = {
 class CandidateSvgRasterizer {
   constructor(private readonly options: Options) {}
 
-  run() {
+  async run() {
     const fixtureSlugs = this.slugs(this.options.fixtures, ".drawio");
     const officialSvgSlugs = this.slugs(this.options.official, ".svg");
     const officialPngSlugs = this.slugs(this.options.official, ".png");
@@ -61,25 +59,29 @@ class CandidateSvgRasterizer {
         fs.constants.COPYFILE_EXCL,
       );
     }
-    const result = spawnSync(
-      this.options.binary,
-      ["rasterize", "--input", this.options.output, "--output", rawOutput],
-      { stdio: "inherit" },
+    const requested = process.env.DRAWIO_RASTER_JOBS ?? "auto";
+    const workers = resolveParallelism(
+      requested,
+      fixtureSlugs.length,
+      systemParallelismInputs(fixtureSlugs.length),
     );
-    if (result.error !== undefined) {
-      throw new Error(`Failed to execute Draw.io native rasterizer: ${result.error.message}`);
-    }
-    if (result.status !== 0) {
-      throw new Error(`Draw.io native rasterizer failed (exit ${result.status})`);
+    fs.mkdirSync(rawOutput);
+    const result = await rasterizeDrawioSvgs(
+      rasterJobsFromSlugs(this.options.binary, this.options.output, rawOutput, fixtureSlugs),
+      workers,
+    );
+    if (!result.ok) {
+      const failures = result.results.filter((item) => item.status !== "success");
+      throw new Error(`Draw.io native rasterizer failed: ${JSON.stringify(failures)}`);
     }
     this.assertExactSlugs(fixtureSlugs, this.slugs(rawOutput, ".png"), "native PNG");
-    for (const slug of fixtureSlugs) {
-      const rawPng = path.join(rawOutput, `${slug}.png`);
-      const output = path.join(this.options.output, `${slug}.png`);
-      // Official Draw.io capture has a constant 12px dark frame. Add only that
-      // frame for scoring; the unmodified KRR PNG remains in .native-raw.
-      frameNativePng(rawPng, output);
-    }
+    await frameNativePngs(
+      fixtureSlugs.map((slug) => ({
+        rawPng: path.join(rawOutput, `${slug}.png`),
+        output: path.join(this.options.output, `${slug}.png`),
+      })),
+      workers,
+    );
     assertMatchingDrawioSlugs(
       fixtureSlugs,
       this.slugs(this.options.output, ".svg"),
@@ -103,29 +105,9 @@ class CandidateSvgRasterizer {
   }
 }
 
-export function frameNativePng(rawPng: string, output: string): void {
-  const { padding, background } = DRAWIO_COMPARISON_FRAME;
-  execFileSync(
-    "magick",
-    [
-      rawPng,
-      "-background",
-      background,
-      "-alpha",
-      "remove",
-      "-alpha",
-      "off",
-      "-bordercolor",
-      background,
-      "-border",
-      `${padding}x${padding}`,
-      output,
-    ],
-    { stdio: "inherit" },
-  );
-}
+export { frameNativePng } from "./frame_parallel";
 
-function main() {
+async function main() {
   const argv = process.argv.slice(2);
   const assertOutputIndex = argv.indexOf("--assert-output");
   if (assertOutputIndex >= 0) {
@@ -141,7 +123,7 @@ function main() {
     assertFreshDrawioOutput(path.resolve(output));
     return;
   }
-  new CandidateSvgRasterizer(Options.parse(argv)).run();
+  await new CandidateSvgRasterizer(Options.parse(argv)).run();
 }
 
-if (import.meta.main) main();
+if (import.meta.main) await main();
