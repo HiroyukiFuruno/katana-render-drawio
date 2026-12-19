@@ -38,6 +38,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: '1.100.1'
+      - name: Install Linux font libraries
+        run: sudo apt-get update && sudo apt-get install --yes libfontconfig-dev libfreetype-dev
       - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@43869dc7503b3212cf2e4fb6a0dc77688b51cec3
         with:
           mode: ${{ inputs.publish && 'publish' || 'check' }}
