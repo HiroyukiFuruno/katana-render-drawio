@@ -86,7 +86,7 @@ drawio-reference-all:
 drawio-compare-prebuilt fixtures min_score='99' output='tmp/krr-drawio' baseline='':
     #!/usr/bin/env bash
     set -euo pipefail
-    if [[ "${DRAWIO_FIXTURE_PIPELINE:-0}" == 1 && -z {{quote(baseline)}} ]]; then
+    if [[ "${DRAWIO_FIXTURE_PIPELINE:-1}" == 1 && -z {{quote(baseline)}} ]]; then
       bun scripts/drawio/compare_fixture_pipeline.ts {{quote(fixtures)}} {{quote(min_score)}} {{quote(output)}} {{quote(DRAWIO_BIN)}} {{quote(DRAWIO_JS)}} {{quote(DRAWIO_RESOURCE_DIR)}}
     else
       bash scripts/drawio/compare_prebuilt.sh {{quote(fixtures)}} {{quote(min_score)}} {{quote(output)}} {{quote(baseline)}} {{quote(DRAWIO_BIN)}}
