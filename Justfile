@@ -36,15 +36,28 @@ update:
     if [[ "$(node --version)" != "v$node_version" ]]; then
       [[ "$(npm exec --yes --package="node@$node_version" -- node --version)" == "v$node_version" ]]
     fi
-    cargo +stable upgrade --incompatible allow --pinned allow \
-      --exclude katana-diagram-bridge --exclude katana-js-runtime --exclude katana-render-contract \
-      --exclude katana-render-support --exclude katana-render-drawio-assets --exclude katana-svg-engine \
-      --exclude katana-render-html --exclude html5ever --exclude markup5ever
-    cargo +stable upgrade --incompatible allow --package html5ever --package markup5ever
+    # 互換範囲を一律に狭めず、公開済みの依存グラフで解決できる最新版をlockに反映する。
+    cargo +stable upgrade --incompatible allow --compatible ignore
     cargo +stable update
-    bun update --latest '!katana-diagram-bridge-scripts' '!katana-render-validation'
-    bun install --frozen-lockfile
+    just update-runtime-scripts
     printf '%s\n' "$node_version" > .node-version
+
+# GitHub配布の共通処理は更新のたびに公開済みmainを解決し、検証で使うバンドルも更新する。
+update-runtime-scripts:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    resolve_main() {
+      local repo="HiroyukiFuruno/$1" tip
+      tip="$(git ls-remote --exit-code "https://github.com/$repo.git" refs/heads/main | cut -f1)"
+      [[ "$tip" =~ ^[0-9a-f]{40}$ ]] || return 1
+      printf 'github:%s#%s' "$repo" "$tip"
+    }
+    bridge="$(resolve_main katana-svg-engine)"
+    validation="$(resolve_main katana-render-validation)"
+    bun add --dev "katana-diagram-bridge-scripts@$bridge" "katana-render-validation@$validation"
+    bun update --latest
+    bun install --frozen-lockfile
+    bun run scripts/runtime-bundles/bundle-runtime.ts --write
 
 # Update official Draw.io reference SVG / PNG fixtures in the owner checkout.
 drawio-reference fixtures:
@@ -133,6 +146,7 @@ drawio-compare-full-prebuilt min_score:
 [private]
 drawio-compare-full-loop min_score output:
     bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/full_compare_inventory_test.ts
+    bun scripts/drawio/full-comparison-plan.ts {{quote(output)}} {{quote(DRAWIO_JS)}} {{quote(DRAWIO_RESOURCE_DIR)}} {{quote(DRAWIO_BIN)}}
     @set -euo pipefail; output={{quote(output)}}; echo "Draw.io comparison output: $output"; mkdir -p "$output/logs"; root="tests/fixtures/drawio"; printf '%s\n' \
       "$root/basic" \
       "$root/official/diagrams" \

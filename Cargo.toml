@@ -34,6 +34,29 @@ opt-level = 2
 [profile.dev.package.font-types]
 opt-level = 2
 
+# 描画ごとに行う資源の展開とリクエストのJSON変換を開発ビルドでも短縮する。
+[profile.dev.package.brotli-decompressor]
+opt-level = 2
+
+[profile.dev.package.serde_json]
+opt-level = 2
+
+[profile.dev.package.memchr]
+opt-level = 2
+
+# 検証用のPNG変換で時間を占めた文字描画、画素変換と圧縮を対象にする。
+[profile.dev.package.katana-svg-engine]
+opt-level = 2
+
+[profile.dev.package.tiny-skia]
+opt-level = 2
+
+[profile.dev.package.png]
+opt-level = 2
+
+[profile.dev.package.miniz_oxide]
+opt-level = 2
+
 # WHY: 通常の開発用行情報を維持し、coverage専用の生成物だけ縮小する。
 [profile.krr-coverage]
 inherits = "dev"
@@ -57,13 +80,13 @@ path = "tests/drawio_cli.rs"
 
 [dependencies]
 anyhow = "1"
-katana-diagram-bridge = { version = "=0.1.13" }
-katana-js-runtime = { version = "=0.1.2" }
-katana-render-contract = { version = "=0.1.0" }
-katana-render-support = { version = "=0.1.0" }
-katana-render-drawio-assets = "=0.4.26"
-katana-svg-engine = { version = "=0.4.39" }
-katana-render-html = { version = "=0.4.26" }
+katana-diagram-bridge = { version = "0.1.13" }
+katana-js-runtime = { version = "0.1.2" }
+katana-render-contract = { version = "0.1.0" }
+katana-render-support = { version = "0.1.0" }
+katana-render-drawio-assets = "0.4.26"
+katana-svg-engine = { version = "0.4.39" }
+katana-render-html = { version = "0.4.26" }
 base64 = "0.23"
 brotli-decompressor = "6.4.2"
 clap = { version = "4", features = ["derive"] }
@@ -86,6 +109,6 @@ url = { version = "2.5", features = ["serde"] }
 xmltree = "0.12"
 
 [dev-dependencies]
-katana-render-support = { version = "=0.1.0", features = ["test-support"] }
+katana-render-support = { version = "0.1.0", features = ["test-support"] }
 rstest = { version = "0.29.1", default-features = false }
-tempfile = "=3.27.0"
+tempfile = "3.27.0"

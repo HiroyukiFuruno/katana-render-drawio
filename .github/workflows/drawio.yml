@@ -97,8 +97,20 @@ jobs:
           test "$(defaults read NSGlobalDomain AppleLocale)" = ja_JP
       - run: just drawio-build
       - run: bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/
+      # 候補や採点結果は保存しない。復元後も入力と公式画像を1件ずつ照合する。
+      - name: Reuse official Draw.io SVG and PNG inputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/drawio-official/ci
+          key: drawio-v1-${{ hashFiles('vendor/drawio/**/drawio.min.js', 'src/markdown/drawio_renderer/js_runtime/resources/**') }}-${{ hashFiles('tests/fixtures/drawio/**/*.drawio') }}
+          restore-keys: |
+            drawio-v1-${{ hashFiles('vendor/drawio/**/drawio.min.js', 'src/markdown/drawio_renderer/js_runtime/resources/**') }}-
       - run: just drawio-compare-ci
+        env:
+          DRAWIO_REFERENCE_CACHE_ROOT: ${{ github.workspace }}/.cache/drawio-official/ci
       - run: just drawio-compare-full
+        env:
+          DRAWIO_REFERENCE_CACHE_ROOT: ${{ github.workspace }}/.cache/drawio-official/ci
       - name: Save scoring evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -108,4 +120,6 @@ jobs:
             tmp/krr-drawio-*/**/comparison/scores.json
             tmp/krr-drawio-*/**/timing/*.json
             tmp/krr-drawio-*/**/timing/*.sha256
+            tmp/krr-drawio-full.*/full-plan.json
             tmp/krr-drawio-full.*/logs/*.log
+            tmp/krr-drawio-full.*/*/pipeline-summary.json
