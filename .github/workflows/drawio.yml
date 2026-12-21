@@ -98,13 +98,19 @@ jobs:
       - run: just drawio-build
       - run: bun test --path-ignore-patterns 'tmp/**' ./scripts/drawio/
       # 候補や採点結果は保存しない。復元後も入力と公式画像を1件ずつ照合する。
+      - name: Identify the official SVG and PNG generator
+        id: generator
+        run: |
+          digest="$(bun scripts/drawio/official-generator-fingerprint.ts)"
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          echo "sha256=$digest" >> "$GITHUB_OUTPUT"
       - name: Reuse official Draw.io SVG and PNG inputs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache/drawio-official/ci
-          key: drawio-v1-${{ hashFiles('vendor/drawio/**/drawio.min.js', 'src/markdown/drawio_renderer/js_runtime/resources/**') }}-${{ hashFiles('tests/fixtures/drawio/**/*.drawio') }}
+          key: drawio-v2-${{ steps.generator.outputs.sha256 }}-${{ hashFiles('vendor/drawio/**/drawio.min.js', 'src/markdown/drawio_renderer/js_runtime/resources/**') }}-${{ hashFiles('tests/fixtures/drawio/**/*.drawio') }}
           restore-keys: |
-            drawio-v1-${{ hashFiles('vendor/drawio/**/drawio.min.js', 'src/markdown/drawio_renderer/js_runtime/resources/**') }}-
+            drawio-v2-${{ steps.generator.outputs.sha256 }}-${{ hashFiles('vendor/drawio/**/drawio.min.js', 'src/markdown/drawio_renderer/js_runtime/resources/**') }}-
       - run: just drawio-compare-ci
         env:
           DRAWIO_REFERENCE_CACHE_ROOT: ${{ github.workspace }}/.cache/drawio-official/ci

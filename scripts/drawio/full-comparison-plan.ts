@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import reference from "./full-comparison-reference.json";
+import { officialGeneratorFingerprint } from "./official-generator-fingerprint";
 import { cacheRoot, expectedManifest, fileSha256 } from "./official-reference-cache";
 import { partitionCache } from "./official-reference-materialize";
 import { resourceFingerprint } from "./official-resource-fingerprint";
@@ -67,6 +68,7 @@ export function planComparison(js: string, resources: string, review = reference
   const jsSha256 = fileSha256(js);
   return {
     start, platform: process.platform, arch: process.arch, bun: Bun.version,
+    generatorSha256: officialGeneratorFingerprint(),
     review, resourceId, jsSha256, sameOfficialVersion: jsSha256 === review.jsSha256,
     reuseScores: false, groups, preflightMs: Date.now() - start,
   };
