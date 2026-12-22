@@ -23,15 +23,15 @@ jobs:
     steps:
       - id: local
         continue-on-error: true
-        uses: HiroyukiFuruno/katana-render-validation/.github/actions/macos-proof@35d0d6fd1311e185157ff3eb62c07a6fa3f44516
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/macos-proof@ae8a1a07dc6da8df1dd55e97d4a3bd9c92efe5e8
         with:
           token: ${{ github.token }}
 
   native:
     name: Draw.io tests (${{ matrix.platform }})
-    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.draft == false) }}
     needs: verify-mac
-    runs-on: ${{ matrix.platform == 'macOS arm64' && needs.verify-mac.outputs.reuse == 'true' && 'ubuntu-latest' || matrix.os }}
+    runs-on: ${{ matrix.platform == 'macOS arm64' && needs.verify-mac.result == 'success' && needs.verify-mac.outputs.reuse == 'true' && 'ubuntu-latest' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -44,13 +44,13 @@ jobs:
             platform: macOS arm64
     steps:
       - name: Confirm local Apple Silicon verification
-        if: matrix.platform == 'macOS arm64' && needs.verify-mac.outputs.reuse == 'true'
+        if: matrix.platform == 'macOS arm64' && needs.verify-mac.result == 'success' && needs.verify-mac.outputs.reuse == 'true'
         run: echo 'Validated local Apple Silicon checks for this tree.'
       - name: Preserve long fixture paths on Windows
         if: runner.os == 'Windows'
         run: git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: &run-tests matrix.platform != 'macOS arm64' || needs.verify-mac.outputs.reuse != 'true'
+        if: &run-tests matrix.platform != 'macOS arm64' || needs.verify-mac.result != 'success' || needs.verify-mac.outputs.reuse != 'true'
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
