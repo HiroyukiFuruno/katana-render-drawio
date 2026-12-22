@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { drawioBinary } from "./drawio-binary";
 import { PipelineBudget } from "./fixture-pipeline-budget";
 import { OfficialWorkerBudget } from "./official-worker-budget";
 import { runFixturePipeline } from "./fixture-pipeline-orchestrator";
@@ -8,7 +9,7 @@ import { sha256Text, sourceSnapshot, writeExclusive, writeJsonExclusive, type So
 import { compareRuns } from "./azure-pipeline-compare-result";
 
 const fixtures = path.resolve("tests/fixtures/drawio/official/templates/azure");
-const binary = path.resolve("target/debug/drawio");
+const binary = drawioBinary(process.env);
 const drawioJs = path.resolve("vendor/drawio/32.8.0/drawio.min.js");
 const resources = path.resolve("src/markdown/drawio_renderer/js_runtime/resources");
 const entry = path.resolve(import.meta.dir, "azure-pipeline-compare-it.ts");

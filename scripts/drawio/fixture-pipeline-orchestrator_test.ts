@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "bun:test";
+import { drawioBinary } from "./drawio-binary";
 import { expectedManifest } from "./official-reference-cache";
 import type { OfficialGeneratorControl } from "./official-reference-materialize-process";
 import type { FixtureReadyCallback } from "./official-reference-materialize-events";
@@ -19,7 +20,7 @@ const fixtures = path.resolve("tests/fixtures/drawio/official/templates/azure");
 const drawioJs = path.resolve("vendor/drawio/32.8.0/drawio.min.js");
 const baselineRoot = path.join(root, "legacy");
 const official = path.join(baselineRoot, "official");
-const binary = path.resolve(process.env.DRAWIO_BIN ?? "target/debug/drawio");
+const binary = drawioBinary(process.env);
 
 function sha256(file: string): string {
   return crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
