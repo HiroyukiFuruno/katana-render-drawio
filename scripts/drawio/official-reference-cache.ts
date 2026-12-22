@@ -142,12 +142,27 @@ export function inputsUnchanged(before: Manifest, after: Manifest): boolean {
   );
 }
 
+function fixtureDirectoryKey(fixtures: string): string {
+  const absolute = path.resolve(fixtures);
+  const relative = path.relative(process.cwd(), absolute);
+  // 検査ごとに変わる展開先だけを除き、作業領域の外は別の入力として扱う。
+  if (path.isAbsolute(relative) || relative === ".." || relative.startsWith(`..${path.sep}`)) {
+    return absolute;
+  }
+  return relative || ".";
+}
+
 export function cacheRoot(fixtures: string, resourceIdentity = ""): string {
   const root =
     process.env.DRAWIO_REFERENCE_CACHE_ROOT ??
     path.join(process.cwd(), ".cache", "drawio-official");
-  const identity = crypto.createHash("sha256").update(JSON.stringify([fixtures, resourceIdentity, officialGeneratorFingerprint()])).digest("hex").slice(0, 16);
-  const name = path.basename(fixtures).replace(/[^A-Za-z0-9._-]+/g, "_");
+  const directory = fixtureDirectoryKey(fixtures);
+  const identity = crypto
+    .createHash("sha256")
+    .update(JSON.stringify([directory, resourceIdentity, officialGeneratorFingerprint()]))
+    .digest("hex")
+    .slice(0, 16);
+  const name = path.basename(directory).replace(/[^A-Za-z0-9._-]+/g, "_");
   return path.join(root, `${name}-${identity}`);
 }
 
