@@ -75,6 +75,17 @@ describe("fixture pipeline orchestrator", () => {
     const oldReport = path.join(baselineRoot, "comparison");
     const oldScores = JSON.parse(fs.readFileSync(path.join(oldReport, "scores.json"), "utf8"));
     expect(result.report.scores).toEqual(oldScores);
+    const { timings } = result;
+    expect(timings.official).toEqual({ cache: 2, generated: 0 });
+    expect(timings.stages.official.completed).toBe(1);
+    for (const stage of ["candidate", "raster", "score"] as const) {
+      expect(timings.stages[stage].completed).toBe(2);
+      expect(timings.stages[stage].active).toBe(0);
+    }
+    expect(timings.cleanupMs).toBeGreaterThan(0);
+    expect(timings.reportMs).toBeGreaterThan(0);
+    expect(timings.elapsedMs).toBeGreaterThanOrEqual(timings.reportMs + timings.cleanupMs);
+    expect(result.elapsedMs).toBe(timings.elapsedMs);
     expect(fs.readFileSync(path.join(report, "README.md"), "utf8")).toBe(fs.readFileSync(path.join(oldReport, "README.md"), "utf8"));
     expect(pixelsEqual(result.report.contactSheet, path.join(oldReport, "contact-sheet.png"))).toBe(true);
     expect(result.report.exitCode).toBe(0);

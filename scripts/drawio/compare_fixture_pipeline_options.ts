@@ -12,6 +12,7 @@ export class FixturePipelineBudget {
   static create(
     stage: FixtureStageCost,
     inputs: ParallelismInputs = systemParallelismInputs(Number.MAX_SAFE_INTEGER),
+    requested = "auto",
   ) {
     // The full validation runs one domain at a time. Reject a config that
     // would silently multiply the measured per-domain budget.
@@ -26,7 +27,12 @@ export class FixturePipelineBudget {
       inputs.totalMemoryBytes / 3,
       Math.max(0, inputs.freeMemoryBytes - AUTO_MEMORY_RESERVE_BYTES),
     ));
+    const limit = requested === "auto" ? inputs.availableParallelism : Number(requested);
+    if (requested !== "auto" && (!/^[1-9]\d*$/.test(requested) || !Number.isSafeInteger(limit))) {
+      throw new Error("DRAWIO_RENDER_JOBS must be auto or a positive integer");
+    }
     const cpu = Math.min(
+      limit * stage.cpu,
       calculateParallelism(inputs),
       Math.max(1, Math.floor(inputs.availableParallelism / 3)),
       Math.floor(memoryBytes / stage.memoryBytes) * stage.cpu,

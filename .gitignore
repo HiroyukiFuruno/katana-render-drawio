@@ -2,3 +2,5 @@
 /tmp/
 /node_modules/
 /.cache/drawio-official/
+
+/.moon/cache/krr-terminal-report.lock

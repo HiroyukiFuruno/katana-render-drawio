@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "katana-diagram-bridge-scripts": "github:HiroyukiFuruno/katana-svg-engine#a77af8ace07f1b2af0c35fac0a620a46aa02c462",
-    "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#aa849302d0bb5735e494a2183d073bb0a64fad4b"
+    "katana-diagram-bridge-scripts": "github:HiroyukiFuruno/katana-svg-engine#dbc080cbc0437c0f282c3c646cfb3267fd452e96",
+    "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#9e0687a80e2104624ac32eacab6826f3ee2e685e"
   }
 }

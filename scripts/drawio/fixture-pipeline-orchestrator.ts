@@ -11,6 +11,7 @@ import { CandidateGenerationAdapter, type CandidateFixture } from "./candidate-g
 import { CandidateRenderDriver } from "./candidate-render-driver";
 import { ChildProcessOwner, installSignalHandlers } from "./child_process_owner";
 import { FixturePipelineCoordinator, type FixtureRef } from "./fixture-pipeline-coordinator";
+import { FixtureRunMetrics } from "./fixture-run-metrics";
 import { PipelineScheduler } from "./pipeline-scheduler";
 import { RasterFixtureDriver, ScoreFixtureDriver, type ScoreTask } from "./fixture-stage-drivers";
 import { writeFixtureScoreReport, type FixtureReportResult } from "./fixture-report-aggregator";
@@ -20,6 +21,7 @@ export type MaterializeOptions = Parameters<typeof materialize>[0];
 
 export interface FixturePipelineOrchestratorOptions {
   binary: string;
+  metrics?: FixtureRunMetrics;
   materialize: MaterializeOptions;
   stageRoot: string;
   reportOutputDir: string;
@@ -36,6 +38,7 @@ export interface FixturePipelineOrchestratorOptions {
 export interface FixturePipelineRunResult {
   report: FixtureReportResult;
   elapsedMs: number;
+  timings: ReturnType<FixtureRunMetrics["snapshot"]>;
   budget: ReturnType<FixturePipelineOrchestratorOptions["budget"]["snapshot"]>;
 }
 
@@ -97,11 +100,13 @@ function stageIdentity(stage: string): { dev: number; ino: number } {
 }
 
 export async function runFixturePipeline(options: FixturePipelineOrchestratorOptions): Promise<FixturePipelineRunResult> {
-  const started = Date.now();
-  const cache = cacheRoot(options.materialize.fixtures, resourceFingerprint(options.materialize.resources, options.materialize.resourceManifest));
+  const metrics = options.metrics ?? new FixtureRunMetrics();
+  const resources = resourceFingerprint(options.materialize.resources, options.materialize.resourceManifest);
+  const cache = cacheRoot(options.materialize.fixtures, resources);
   validateManagedPaths(options, cache);
   if (fs.existsSync(options.stageRoot)) throw new Error(`pipeline stage output already exists: ${options.stageRoot}`);
   const manifest = expectedManifest(options.materialize.fixtures, options.materialize.drawioJs);
+  metrics.bind(manifest, resources);
   const fixtureRefs = refs(manifest);
   fs.mkdirSync(options.stageRoot, { recursive: true });
   const identity = stageIdentity(options.stageRoot);
@@ -114,7 +119,7 @@ export async function runFixturePipeline(options: FixturePipelineOrchestratorOpt
   const adapter = new CandidateGenerationAdapter(coordinator, manifest.fixtures.map(candidateFixture));
   const owner = new ChildProcessOwner();
   const scoreResults = new Map<string, import("./score_parallel").ParallelScoreResult>();
-  const onOfficialReady = async (fixture: Parameters<NonNullable<Parameters<typeof materialize>[1]>>[0], _source: FixtureReadySource, outputDir: string): Promise<void> => {
+  const onOfficialReady = async (fixture: Parameters<NonNullable<Parameters<typeof materialize>[1]>>[0], source: FixtureReadySource, outputDir: string): Promise<void> => {
     const slug = path.basename(fixture.input, ".drawio");
     const targetSvg = path.join(officialDir, `${slug}.svg`), targetPng = path.join(officialDir, `${slug}.png`);
     if (fs.existsSync(targetSvg) || fs.existsSync(targetPng)) throw new Error(`official fixture is duplicated: ${slug}`);
@@ -123,6 +128,7 @@ export async function runFixturePipeline(options: FixturePipelineOrchestratorOpt
     if (fileSha256(path.resolve(fixture.input)) !== fixture.inputSha256) throw new Error(`official input digest mismatch: ${slug}`);
     fs.copyFileSync(sourceSvg, targetSvg); fs.copyFileSync(sourcePng, targetPng);
     if (fileSha256(sourceSvg) !== fileSha256(targetSvg) || fileSha256(sourcePng) !== fileSha256(targetPng)) throw new Error(`official output digest mismatch: ${slug}`);
+    metrics.ready(source);
   };
   const pairs = fixtureRefs.map((fixture) => ({ slug: fixture.slug, officialPath: path.join(officialDir, `${fixture.slug}.png`), katanaPath: path.join(rasterDir, `${fixture.slug}.png`), officialSvgPath: path.join(officialDir, `${fixture.slug}.svg`), katanaSvgPath: path.join(candidateDir, `${fixture.slug}.svg`) }));
   const candidate = new CandidateRenderDriver({ binary: options.binary, outputDir: candidateDir, coordinator, adapter }, owner);
@@ -136,7 +142,12 @@ export async function runFixturePipeline(options: FixturePipelineOrchestratorOpt
   const beginCleanup = () => {
     cleanup ??= owner.waitForAll().then(() => ({}), (error: unknown) => ({ error }));
   };
-  const scheduler = new PipelineScheduler(coordinator, [candidate, official, raster, score], beginCleanup);
+  const scheduler = new PipelineScheduler(coordinator, [
+    metrics.jobs.wrap(candidate),
+    metrics.jobs.wrap(official),
+    metrics.jobs.wrap(raster),
+    metrics.jobs.wrap(score),
+  ], beginCleanup);
   const removeSignals = installSignalHandlers(owner, (signal) => {
     const reason = `fixture pipeline interrupted by ${signal}`;
     scheduler.cancel(reason);
@@ -146,12 +157,19 @@ export async function runFixturePipeline(options: FixturePipelineOrchestratorOpt
     coordinator.validateInventory(coordinator.inventory());
     coordinator.finalize();
     await owner.waitForAll();
-    const report = writeFixtureScoreReport({ pairs, results: pairs.map((pair) => scoreResults.get(pair.slug)!), stageOutputDir: scoreDir, reportOutputDir: options.reportOutputDir, crop: options.crop });
-    const result = { report, elapsedMs: Date.now() - started, budget: options.budget.snapshot() };
+    const report = metrics.time("reportMs", () => writeFixtureScoreReport({
+      pairs,
+      results: pairs.map((pair) => scoreResults.get(pair.slug)!),
+      stageOutputDir: scoreDir,
+      reportOutputDir: options.reportOutputDir,
+      crop: options.crop,
+    }));
+    metrics.validate(report.scores.length);
     const current = stageIdentity(options.stageRoot);
     if (current.dev !== identity.dev || current.ino !== identity.ino) throw new Error("pipeline stage identity changed before cleanup");
-    fs.rmSync(options.stageRoot, { recursive: true, force: true });
-    return result;
+    metrics.time("cleanupMs", () => fs.rmSync(options.stageRoot, { recursive: true, force: true }));
+    const timings = metrics.snapshot();
+    return { report, timings, elapsedMs: timings.elapsedMs, budget: options.budget.snapshot() };
   } catch (error) {
     owner.terminate("SIGTERM");
     beginCleanup();

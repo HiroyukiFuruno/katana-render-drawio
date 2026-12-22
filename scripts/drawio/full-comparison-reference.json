@@ -1,0 +1,57 @@
+{
+  "target": {
+    "job": "https://github.com/HiroyukiFuruno/katana-render-drawio/actions/runs/49891260509/job/153752613194",
+    "source": "0ace8163ac54f831f7defeeadb9efc66b2dd6e50",
+    "artifact": 17046059030,
+    "artifactSha256": "e3023ab33cba0ba4c4796c699223db873735115431cdd959b7514952c9b02da5",
+    "start": "2026-12-16T20:08:22Z",
+    "finish": "2026-12-16T20:48:05Z",
+    "elapsedSeconds": 2383,
+    "scoresSha256": "fc5e733c33dfd3b30cc363cdc717a0ca2ae0651b0a8cc61cefe4ac6528080320"
+  },
+  "previous": {
+    "job": "https://github.com/HiroyukiFuruno/katana-render-drawio/actions/runs/50493506452/job/155801138827",
+    "source": "1bb94032ad55498442f6b555a815572fb7084bd0",
+    "artifact": 17313859508,
+    "artifactSha256": "828645a395f3345b45e26c8e9d269e89f2d1b6e654d31a969ba726885aedaac2",
+    "start": "2026-12-19T13:38:57Z",
+    "finish": "2026-12-19T14:33:38Z",
+    "elapsedSeconds": 3281,
+    "scoresSha256": "fc5e733c33dfd3b30cc363cdc717a0ca2ae0651b0a8cc61cefe4ac6528080320"
+  },
+  "fixturesSha256": "b3ebfd4794b3ed4005ce8ac81fc0a041c69bd7cb6b86559eafb3e58a32e8b702",
+  "jsSha256": "c765b97e8ecb6474892cc0bb924b5482424160caf09a62fd98a1f6be72b3157a",
+  "analysis": {
+    "evidence": "https://github.com/HiroyukiFuruno/katana-render-drawio/issues/11#issuecomment-7928938881",
+    "cause": "25分類を順次実行。代表20件の候補生成が93.543秒。公式生成は30.216秒で候補と一部重なる。",
+    "change": "候補のCSS探索と資源変換を短縮し、公式のSVGとPNGは入力と画像の照合後に再利用する。",
+    "rerun": "候補バンドルとビルド設定が変わったため、過去の採点を流用できない。毎回、新しい候補で採点する。"
+  },
+  "domains": {
+    "basic": {"count":12,"elapsedMs":30889,"minimum":99.72699200000001},
+    "official-blog": {"count":99,"elapsedMs":596119,"minimum":99.027875},
+    "official-diagrams": {"count":6,"elapsedMs":57402,"minimum":99.711511},
+    "official-examples": {"count":73,"elapsedMs":401184,"minimum":99.30651499999999},
+    "official-templates-aws": {"count":18,"elapsedMs":174303,"minimum":99.9249431},
+    "official-templates-azure": {"count":2,"elapsedMs":19927,"minimum":99.850209},
+    "official-templates-basic": {"count":8,"elapsedMs":27814,"minimum":99.099587},
+    "official-templates-business": {"count":47,"elapsedMs":271924,"minimum":99.1421568627451},
+    "official-templates-charts": {"count":12,"elapsedMs":70891,"minimum":99.853566},
+    "official-templates-education": {"count":24,"elapsedMs":160574,"minimum":99.10732399999999},
+    "official-templates-engineering": {"count":30,"elapsedMs":133779,"minimum":99.731333},
+    "official-templates-flowcharts": {"count":17,"elapsedMs":70987,"minimum":99.94177400000001},
+    "official-templates-gcp": {"count":55,"elapsedMs":245660,"minimum":99.869986},
+    "official-templates-ibm-cloud": {"count":9,"elapsedMs":62937,"minimum":99.9039002},
+    "official-templates-infographic": {"count":10,"elapsedMs":62896,"minimum":99.820144},
+    "official-templates-layout": {"count":22,"elapsedMs":99268,"minimum":99.317498},
+    "official-templates-maps": {"count":18,"elapsedMs":73646,"minimum":99.894283},
+    "official-templates-network": {"count":25,"elapsedMs":159458,"minimum":99.711386},
+    "official-templates-other": {"count":20,"elapsedMs":93804,"minimum":99.62353},
+    "official-templates-plans": {"count":20,"elapsedMs":132926,"minimum":99.846069},
+    "official-templates-software": {"count":36,"elapsedMs":127610,"minimum":99.47139299999999},
+    "official-templates-tables": {"count":4,"elapsedMs":25657,"minimum":99.291186},
+    "official-templates-uml": {"count":23,"elapsedMs":83330,"minimum":99.866868},
+    "official-templates-venn": {"count":11,"elapsedMs":38224,"minimum":99.516718},
+    "official-templates-world": {"count":9,"elapsedMs":55805,"minimum":99.79392700000001}
+  }
+}
