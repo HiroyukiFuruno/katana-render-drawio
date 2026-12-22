@@ -11,10 +11,27 @@ permissions:
   contents: read
 
 jobs:
+  verify-mac:
+    if: github.event_name == 'push' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    outputs:
+      reuse: ${{ steps.local.outcome == 'success' && steps.local.outputs.reuse == 'true' }}
+    steps:
+      - id: local
+        continue-on-error: true
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/macos-proof@35d0d6fd1311e185157ff3eb62c07a6fa3f44516
+        with:
+          token: ${{ github.token }}
+
   native:
     name: Draw.io tests (${{ matrix.platform }})
     if: github.event_name == 'push' || github.event.pull_request.draft == false
-    runs-on: ${{ matrix.os }}
+    needs: verify-mac
+    runs-on: ${{ matrix.platform == 'macOS arm64' && needs.verify-mac.outputs.reuse == 'true' && 'ubuntu-latest' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
@@ -26,22 +43,30 @@ jobs:
           - os: macos-latest
             platform: macOS arm64
     steps:
+      - name: Confirm local Apple Silicon verification
+        if: matrix.platform == 'macOS arm64' && needs.verify-mac.outputs.reuse == 'true'
+        run: echo 'Validated local Apple Silicon checks for this tree.'
       - name: Preserve long fixture paths on Windows
         if: runner.os == 'Windows'
         run: git config --global core.longpaths true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: &run-tests matrix.platform != 'macOS arm64' || needs.verify-mac.outputs.reuse != 'true'
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        if: *run-tests
         with:
           toolchain: '1.100.1'
           components: rustfmt, clippy
       - name: Install Linux fonts and font libraries
-        if: runner.os == 'Linux'
+        if: matrix.platform == 'Linux x64' && runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes fonts-ipafont-gothic fonts-noto-cjk libfontconfig-dev libfreetype-dev
-      - run: cargo fmt --all -- --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked --all-targets -- --test-threads=1
+      - if: *run-tests
+        run: cargo fmt --all -- --check
+      - if: *run-tests
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - if: *run-tests
+        run: cargo test --locked --all-targets -- --test-threads=1
 
   score:
     name: Draw.io scoring (macOS arm64)
