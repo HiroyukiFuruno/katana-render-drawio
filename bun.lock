@@ -5,8 +5,8 @@
     "": {
       "name": "katana-render-drawio-validation",
       "devDependencies": {
-        "katana-diagram-bridge-scripts": "github:HiroyukiFuruno/katana-svg-engine#076429fa02556eed6084de241a5760e29b0e3f03",
-        "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#f56116ac9d7aee7b8cfa3552771cce8dca258ce5",
+        "katana-diagram-bridge-scripts": "github:HiroyukiFuruno/katana-svg-engine#e1179402dff8f381d93a69f96246722ae019cd26",
+        "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#6195a2b53aeb5727c5c5c5fcb5091a584e4ab071",
       },
     },
   },
@@ -147,9 +147,9 @@
 
     "is-reference": ["is-reference@1.2.1", "", { "dependencies": { "@types/estree": "*" } }, "sha512-U82MsXXiFIrjCK4otLT+o2NA2Cd2g5MLoOVXUZjIOhLurrRxpEXzI8O0KZHr3IjLvlAH1kTPYSuqer5T9ZVBKQ=="],
 
-    "katana-diagram-bridge-scripts": ["katana-diagram-bridge-scripts@github:HiroyukiFuruno/katana-svg-engine#076429f", { "dependencies": { "@rollup/plugin-commonjs": "29.1.2", "@rollup/plugin-node-resolve": "16.1.0", "@rollup/plugin-swc": "0.5.1", "@swc/core": "1.16.32", "acorn": "8.19.2", "css-tree": "3.2.1", "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#44bca5be26d3ef4da1c3d6c909ff726a0d94cdff", "magic-string": "1.5.3", "rollup": "^5.2.1", "source-map-js": "1.3.0", "terser": "5.51.4", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-svg-engine-076429f", "sha512-t+YDZLqItPcAHPDMt/bTcKebiGFesQd7KzIepa9VYPE6T03w3QVly/aALZS+qAUB3szQz3KpAml9ArCin/lRkA=="],
+    "katana-diagram-bridge-scripts": ["katana-diagram-bridge-scripts@github:HiroyukiFuruno/katana-svg-engine#e117940", { "dependencies": { "@rollup/plugin-commonjs": "29.1.2", "@rollup/plugin-node-resolve": "16.1.0", "@rollup/plugin-swc": "0.5.1", "@swc/core": "1.16.32", "acorn": "8.19.2", "css-tree": "3.2.1", "katana-render-validation": "github:HiroyukiFuruno/katana-render-validation#f56116ac9d7aee7b8cfa3552771cce8dca258ce5", "magic-string": "1.5.3", "rollup": "^5.2.1", "source-map-js": "1.3.0", "terser": "5.51.4", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-svg-engine-e117940", "sha512-PU2+79Rm6ThPSsODKbAZH8/pTjU1veAfSMhNEzzlDvheiGZIvPvhczDnz7G90a0lwIu5UaXZKSW9kBRldT9KXw=="],
 
-    "katana-render-validation": ["katana-render-validation@github:HiroyukiFuruno/katana-render-validation#f56116a", { "dependencies": { "@swc/core": "1.16.30", "acorn": "8.19.0", "acorn-loose": "8.5.2", "acorn-walk": "8.3.5", "magic-string": "1.4.5", "playwright": "1.65.2", "source-map-js": "1.3.0", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-render-validation-f56116a", "sha512-sH/eaUmEDv7zg2Pwbur/F5H0LVq9H5oXS1hLiF7fbnF2BwSnhG9jz23RSs5IQ/q3/e3QXUdbtSI7EogbdCqoXA=="],
+    "katana-render-validation": ["katana-render-validation@github:HiroyukiFuruno/katana-render-validation#6195a2b", { "dependencies": { "@swc/core": "1.16.30", "acorn": "8.19.0", "acorn-loose": "8.5.2", "acorn-walk": "8.3.5", "magic-string": "1.4.5", "playwright": "1.65.2", "source-map-js": "1.3.0", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-render-validation-6195a2b", "sha512-sybf/nbLCVQWbMFYaD1JOrBfvr6lrSsshRZDRwg2XyFk/JR7uEGqmwQXzeypaV7unahDe+Oilc7SzSk8P2BDXQ=="],
 
     "magic-string": ["magic-string@1.5.3", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-0sEF9Kk18C0lziFk/Dkn8b3q4pCSNp19gNJeWY1FfjMFAjIgq/PgGCq9qzwoTRSVNRkR+lNG0lM7wnsncgmB1w=="],
 
@@ -183,7 +183,7 @@
 
     "@rollup/plugin-commonjs/magic-string": ["magic-string@0.30.21", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
 
-    "katana-diagram-bridge-scripts/katana-render-validation": ["katana-render-validation@github:HiroyukiFuruno/katana-render-validation#44bca5b", { "dependencies": { "@swc/core": "1.16.30", "acorn": "8.19.0", "acorn-loose": "8.5.2", "acorn-walk": "8.3.5", "magic-string": "1.4.5", "playwright": "1.65.2", "source-map-js": "1.3.0", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-render-validation-44bca5b", "sha512-4abW37tSZffoC8vmfeF4C5+cW2Uz+ecJ0rL0X2YnDf4GjIV8W0ZUhl6iF/UeFjJ4DQrmRel83Ld+B3JDhGeZIg=="],
+    "katana-diagram-bridge-scripts/katana-render-validation": ["katana-render-validation@github:HiroyukiFuruno/katana-render-validation#f56116a", { "dependencies": { "@swc/core": "1.16.30", "acorn": "8.19.0", "acorn-loose": "8.5.2", "acorn-walk": "8.3.5", "magic-string": "1.4.5", "playwright": "1.65.2", "source-map-js": "1.3.0", "zod": "4.6.7" } }, "HiroyukiFuruno-katana-render-validation-f56116a", "sha512-sH/eaUmEDv7zg2Pwbur/F5H0LVq9H5oXS1hLiF7fbnF2BwSnhG9jz23RSs5IQ/q3/e3QXUdbtSI7EogbdCqoXA=="],
 
     "katana-render-validation/@swc/core": ["@swc/core@1.16.30", "", { "dependencies": { "@swc/counter": "^0.1.3", "@swc/types": "^0.1.28" }, "optionalDependencies": { "@swc/core-darwin-arm64": "1.16.30", "@swc/core-darwin-x64": "1.16.30", "@swc/core-linux-arm-gnueabihf": "1.16.30", "@swc/core-linux-arm64-gnu": "1.16.30", "@swc/core-linux-arm64-musl": "1.16.30", "@swc/core-linux-ppc64-gnu": "1.16.30", "@swc/core-linux-s390x-gnu": "1.16.30", "@swc/core-linux-x64-gnu": "1.16.30", "@swc/core-linux-x64-musl": "1.16.30", "@swc/core-win32-arm64-msvc": "1.16.30", "@swc/core-win32-ia32-msvc": "1.16.30", "@swc/core-win32-x64-msvc": "1.16.30" }, "peerDependencies": { "@swc/helpers": ">=0.5.17" }, "optionalPeers": ["@swc/helpers"], "hasInstallScript": true }, "sha512-yUp6DH1NHGH0TTGuIzygO4LF9Vfmz3rDx/o0gbhVNHS/RWnBVtyp8rDBojWGpEZLqxw6VJKuhjc6IgIfa3Q8gQ=="],
 
