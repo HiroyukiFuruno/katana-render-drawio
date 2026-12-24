@@ -37,10 +37,10 @@ jobs:
           python-version-file: .python-version
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          toolchain: '1.100.1'
+          toolchain: '1.101.0'
       - name: Install Linux font libraries
         run: sudo apt-get update && sudo apt-get install --yes libfontconfig-dev libfreetype-dev
-      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@43869dc7503b3212cf2e4fb6a0dc77688b51cec3
+      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@6195a2b53aeb5727c5c5c5fcb5091a584e4ab071
         with:
           mode: ${{ inputs.publish && 'publish' || 'check' }}
           package: ${{ inputs.package || 'katana-render-drawio-assets' }}

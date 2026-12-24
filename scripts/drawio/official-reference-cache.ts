@@ -34,6 +34,18 @@ function isFile(file: string): boolean {
   }
 }
 export function expectedManifest(fixtures: string, drawioJs: string, names?: string[]): Manifest {
+  return manifestSource(drawioJs).forDirectory(fixtures, names);
+}
+
+export function manifestSource(drawioJs: string) {
+  const source = { path: path.relative(process.cwd(), drawioJs), sha256: fileSha256(drawioJs) };
+  return {
+    jsSha256: source.sha256,
+    forDirectory: (fixtures: string, names?: string[]) => directoryManifest(fixtures, source, names),
+  };
+}
+
+function directoryManifest(fixtures: string, source: FileRecord, names?: string[]): Manifest {
   const fixtureNames =
     names ??
     fs
@@ -42,7 +54,7 @@ export function expectedManifest(fixtures: string, drawioJs: string, names?: str
       .sort();
   return {
     schema: SCHEMA,
-    drawioJs: { path: path.relative(process.cwd(), drawioJs), sha256: fileSha256(drawioJs) },
+    drawioJs: { ...source },
     fixtures: fixtureNames.map((name) => ({
       input: path.relative(process.cwd(), path.join(fixtures, name)),
       inputSha256: fileSha256(path.join(fixtures, name)),
@@ -142,12 +154,27 @@ export function inputsUnchanged(before: Manifest, after: Manifest): boolean {
   );
 }
 
+function fixtureDirectoryKey(fixtures: string): string {
+  const absolute = path.resolve(fixtures);
+  const relative = path.relative(process.cwd(), absolute);
+  // 検査ごとに変わる展開先だけを除き、作業領域の外は別の入力として扱う。
+  if (path.isAbsolute(relative) || relative === ".." || relative.startsWith(`..${path.sep}`)) {
+    return absolute;
+  }
+  return relative || ".";
+}
+
 export function cacheRoot(fixtures: string, resourceIdentity = ""): string {
   const root =
     process.env.DRAWIO_REFERENCE_CACHE_ROOT ??
     path.join(process.cwd(), ".cache", "drawio-official");
-  const identity = crypto.createHash("sha256").update(JSON.stringify([fixtures, resourceIdentity, officialGeneratorFingerprint()])).digest("hex").slice(0, 16);
-  const name = path.basename(fixtures).replace(/[^A-Za-z0-9._-]+/g, "_");
+  const directory = fixtureDirectoryKey(fixtures);
+  const identity = crypto
+    .createHash("sha256")
+    .update(JSON.stringify([directory, resourceIdentity, officialGeneratorFingerprint()]))
+    .digest("hex")
+    .slice(0, 16);
+  const name = path.basename(directory).replace(/[^A-Za-z0-9._-]+/g, "_");
   return path.join(root, `${name}-${identity}`);
 }
 

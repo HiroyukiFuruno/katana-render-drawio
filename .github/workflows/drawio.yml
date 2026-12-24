@@ -24,7 +24,7 @@ jobs:
     steps:
       - id: local
         continue-on-error: true
-        uses: HiroyukiFuruno/katana-render-validation/.github/actions/macos-proof@44bca5be26d3ef4da1c3d6c909ff726a0d94cdff
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/macos-proof@6195a2b53aeb5727c5c5c5fcb5091a584e4ab071
         with:
           token: ${{ github.token }}
 
@@ -57,11 +57,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         if: *run-tests
         with:
-          toolchain: '1.100.1'
+          toolchain: '1.101.0'
           components: rustfmt, clippy
       - name: Install Linux fonts and font libraries
         if: matrix.platform == 'Linux x64' && runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --yes fonts-ipafont-gothic fonts-noto-cjk libfontconfig-dev libfreetype-dev
+        uses: HiroyukiFuruno/katana-render-validation/.github/actions/linux-fonts@6195a2b53aeb5727c5c5c5fcb5091a584e4ab071
       - if: *run-tests
         run: cargo fmt --all -- --check
       - if: *run-tests
@@ -106,7 +106,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         if: *run-score-fallback
         with:
-          toolchain: '1.100.1'
+          toolchain: '1.101.0'
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: *run-score-fallback
         with:
