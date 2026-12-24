@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import reference from "./full-comparison-reference.json";
 import { officialGeneratorFingerprint } from "./official-generator-fingerprint";
-import { cacheRoot, expectedManifest, fileSha256 } from "./official-reference-cache";
+import { cacheRoot, fileSha256, manifestSource } from "./official-reference-cache";
 import { partitionCache } from "./official-reference-materialize";
 import { resourceFingerprint } from "./official-resource-fingerprint";
 
@@ -49,11 +49,12 @@ export function planComparison(js: string, resources: string, review = reference
   const files = [...inputs].filter((file) => !file.startsWith("representative/")).sort();
   const folders = new Set(files.map((file) => path.dirname(file)));
   const ids: [string, string][] = [];
+  const source = manifestSource(js);
   const groups = [...folders].map((folder) => {
     const key = folder.replaceAll("/", "-");
     const previous = review.domains[key as keyof typeof review.domains];
     const dir = path.resolve(root, folder);
-    const expected = expectedManifest(dir, js);
+    const expected = source.forDirectory(dir);
     if (!previous || previous.count !== expected.fixtures.length) {
       throw new Error(`stale Draw.io review for ${key}`);
     }
@@ -65,7 +66,7 @@ export function planComparison(js: string, resources: string, review = reference
       sha256(ids.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) !== review.fixturesSha256) {
     throw new Error("full comparison inventory changed since review");
   }
-  const jsSha256 = fileSha256(js);
+  const { jsSha256 } = source;
   return {
     start, platform: process.platform, arch: process.arch, bun: Bun.version,
     generatorSha256: officialGeneratorFingerprint(),

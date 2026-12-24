@@ -1,8 +1,5 @@
 import { expect, test } from "bun:test";
 import { spawn, type ChildProcess } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { ChildProcessOwner } from "./child_process_owner";
 import { OfficialFixtureEventDecoder } from "./official-fixture-event-reader";
 import { consumeOfficialFixtureEvents } from "./official-fixture-event-process";
@@ -34,11 +31,6 @@ function start(script: string): { child: ChildProcess; owner: ChildProcessOwner 
 
 function scriptFor(lines: string[], suffix = ""): string {
   return `const fs=require("node:fs");const lines=${JSON.stringify(lines)};fs.writeSync(3,lines[0].slice(0,11));setImmediate(()=>{fs.writeSync(3,lines[0].slice(11));${suffix}fs.writeSync(3,lines[1]);});`;
-}
-
-async function waitForFile(file: string): Promise<void> {
-  for (let attempt = 0; attempt < 100 && !fs.existsSync(file); attempt += 1) await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(fs.existsSync(file)).toBe(true);
 }
 
 async function waitForGone(pid: number): Promise<void> {
@@ -97,15 +89,44 @@ test("rejects missing inventory after a normal child exit", async () => {
 });
 
 test("reaps a TERM-ignoring setsid descendant after the generator closes", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "drawio-event-owner-") );
-  const pidFile = path.join(root, "descendant.pid");
-  const script = `const fs=require("node:fs");const child=Bun.spawn({cmd:["python3","-c",${JSON.stringify("import os,signal,time; os.setsid(); signal.signal(signal.SIGTERM, signal.SIG_IGN); open(os.environ['PID_FILE'],'w').write(str(os.getpid())); time.sleep(30)")}],env:{...process.env,PID_FILE:process.argv[1]},stdout:"ignore",stderr:"ignore"});while(!fs.existsSync(process.argv[1])){}fs.writeSync(3,"{invalid-event}\\n");setTimeout(()=>process.exit(9),100);`;
-  const child = spawn(process.execPath, ["-e", script, pidFile], { stdio: ["ignore", "ignore", "ignore", "pipe"], detached: process.platform !== "win32" });
-  const owner = new ChildProcessOwner(); owner.add(child);
+  const worker = [
+    "import os,signal,time",
+    "os.setsid()",
+    "signal.signal(signal.SIGTERM, signal.SIG_IGN)",
+    "print(os.getpid(),flush=True)",
+    "time.sleep(30)",
+  ].join("\n");
+  // 別セッションでのシグナル設定が済んだ時点でのみ、不正なイベントを送る。
+  const script = `
+    const fs = require("node:fs");
+    const { spawn } = require("node:child_process");
+    const { createInterface } = require("node:readline");
+    process.on("SIGTERM", () => process.exit(9));
+    const worker = spawn("python3", ["-c", ${JSON.stringify(worker)}], {
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    createInterface({ input: worker.stdout }).once("line", (pid) => {
+      fs.writeSync(1, pid + "\\n");
+      fs.writeSync(3, "{invalid-event}\\n");
+    });
+  `;
+  const child = spawn(process.execPath, ["-e", script], {
+    stdio: ["ignore", "pipe", "ignore", "pipe"],
+    detached: process.platform !== "win32",
+  });
+  const owner = new ChildProcessOwner();
+  owner.add(child);
+  let pid = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => { pid += chunk; });
   try {
-    await waitForFile(pidFile);
-    const descendant = Number(fs.readFileSync(pidFile, "utf8"));
-    await expect(consumeOfficialFixtureEvents(child, owner, "run-1", expectations, () => {})).rejects.toThrow("official fixture event");
-    await waitForGone(descendant);
-  } finally { owner.terminate("SIGKILL"); await owner.waitForAll(); fs.rmSync(root, { recursive: true, force: true }); }
+    await expect(
+      consumeOfficialFixtureEvents(child, owner, "run-1", expectations, () => {}),
+    ).rejects.toThrow("official fixture event");
+    expect(pid.trim()).toMatch(/^[1-9]\d*$/);
+    expect(child.exitCode).toBe(9);
+    await waitForGone(Number(pid.trim()));
+  } finally {
+    owner.terminate("SIGKILL");
+    await owner.waitForAll();
+  }
 });

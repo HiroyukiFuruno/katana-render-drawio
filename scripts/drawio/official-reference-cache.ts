@@ -34,6 +34,18 @@ function isFile(file: string): boolean {
   }
 }
 export function expectedManifest(fixtures: string, drawioJs: string, names?: string[]): Manifest {
+  return manifestSource(drawioJs).forDirectory(fixtures, names);
+}
+
+export function manifestSource(drawioJs: string) {
+  const source = { path: path.relative(process.cwd(), drawioJs), sha256: fileSha256(drawioJs) };
+  return {
+    jsSha256: source.sha256,
+    forDirectory: (fixtures: string, names?: string[]) => directoryManifest(fixtures, source, names),
+  };
+}
+
+function directoryManifest(fixtures: string, source: FileRecord, names?: string[]): Manifest {
   const fixtureNames =
     names ??
     fs
@@ -42,7 +54,7 @@ export function expectedManifest(fixtures: string, drawioJs: string, names?: str
       .sort();
   return {
     schema: SCHEMA,
-    drawioJs: { path: path.relative(process.cwd(), drawioJs), sha256: fileSha256(drawioJs) },
+    drawioJs: { ...source },
     fixtures: fixtureNames.map((name) => ({
       input: path.relative(process.cwd(), path.join(fixtures, name)),
       inputSha256: fileSha256(path.join(fixtures, name)),
