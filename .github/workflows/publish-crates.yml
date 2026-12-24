@@ -40,7 +40,7 @@ jobs:
           toolchain: '1.100.1'
       - name: Install Linux font libraries
         run: sudo apt-get update && sudo apt-get install --yes libfontconfig-dev libfreetype-dev
-      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@43869dc7503b3212cf2e4fb6a0dc77688b51cec3
+      - uses: HiroyukiFuruno/katana-render-validation/.github/actions/publish-crates@f56116ac9d7aee7b8cfa3552771cce8dca258ce5
         with:
           mode: ${{ inputs.publish && 'publish' || 'check' }}
           package: ${{ inputs.package || 'katana-render-drawio-assets' }}
